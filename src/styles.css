@@ -438,3 +438,12 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .college-filter__opt small { color: var(--muted); font-weight: 600; }
 .college-filter__opt.is-on { background: var(--amber); color: #2a1606; }
 .college-filter__opt.is-on small { color: #2a1606; }
+.votefx { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; pointer-events: none; }
+.votefx > * { grid-area: 1 / 1; }
+.votefx__ring { width: 120px; height: 120px; border-radius: 50%; border: 5px solid; }
+.votefx__ring--ponto { border-color: var(--quente); }
+.votefx__ring--xoxa { border-color: var(--gelada); }
+.votefx__spark { width: 12px; height: 12px; border-radius: 50%; background: var(--amber); box-shadow: 0 0 10px rgba(242, 179, 61, 0.8); }
+.votefx__icon { width: 120px; height: 120px; border-radius: 50%; display: grid; place-items: center; color: #fff; box-shadow: 0 16px 40px rgba(0, 0, 0, 0.45); }
+.votefx__icon--ponto { background: var(--quente); }
+.votefx__icon--xoxa { background: var(--gelada); }

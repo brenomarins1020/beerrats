@@ -28,6 +28,7 @@ export function Arena() {
   const { session, toast, refreshKey, tab, setArenaCount } = useStore()
   const [queue, setQueue] = useState<Post[] | null>(null)
   const [exitDir, setExitDir] = useState<Dir>('ponto')
+  const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
 
@@ -58,6 +59,7 @@ export function Arena() {
     const post = queue[0]
     voted.current.add(post.id)
     setExitDir(dir)
+    setFx({ id: Date.now(), dir })
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
     setQueue((q) => (q ?? []).slice(1))
     setArenaCount((n) => n - 1)
@@ -87,6 +89,7 @@ export function Arena() {
       </header>
 
       <div className="arena__stack">
+        {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
         {queue === null ? (
           <Spinner />
         ) : queue.length === 0 ? (
@@ -167,5 +170,34 @@ function SwipeCard({ post, depth, onVote }: { post: Post; depth: number; onVote:
         {post.caption && <p>{post.caption}</p>}
       </div>
     </motion.div>
+  )
+}
+
+// Animação rápida do voto: joinha verde estourando ou joinha pra baixo vermelho caindo.
+function VoteFx({ dir, onDone }: { dir: Dir; onDone: () => void }) {
+  const ponto = dir === 'ponto'
+  useEffect(() => { const t = setTimeout(onDone, 900); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  return (
+    <div className="votefx">
+      <motion.span className={`votefx__ring votefx__ring--${dir}`}
+        initial={{ scale: 0.3, opacity: 0.9 }} animate={{ scale: 2.4, opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }} />
+      {ponto && Array.from({ length: 8 }).map((_, i) => {
+        const a = (i / 8) * Math.PI * 2
+        return (
+          <motion.i key={i} className="votefx__spark"
+            initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
+            animate={{ x: Math.cos(a) * 120, y: Math.sin(a) * 120, scale: 0.3, opacity: 0 }}
+            transition={{ duration: 0.55, ease: 'easeOut', delay: 0.05 }} />
+        )
+      })}
+      <motion.span className={`votefx__icon votefx__icon--${dir}`}
+        initial={{ scale: 0.2, opacity: 0, rotate: 0, y: 0 }}
+        animate={ponto
+          ? { scale: [0.2, 1.25, 1, 1], opacity: [0, 1, 1, 0], rotate: [-20, 8, 0, 0], y: [0, 0, 0, -30] }
+          : { scale: [0.2, 1.15, 1, 0.9], opacity: [0, 1, 1, 0], rotate: [0, -14, 12, -8, 0], y: [0, 0, 0, 60] }}
+        transition={{ duration: 0.8, times: ponto ? [0, 0.3, 0.5, 1] : undefined, ease: 'easeOut' }}>
+        {ponto ? <IconThumbUp size={64} /> : <IconThumbDown size={64} />}
+      </motion.span>
+    </div>
   )
 }
