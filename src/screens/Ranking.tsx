@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useState } from 'react'
-import { api } from '../lib/api'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { api, sb } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Comment, User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
@@ -19,6 +19,16 @@ export function Ranking() {
   useEffect(() => {
     api.ranking().then(setUsers).catch(() => setUsers((u) => u ?? []))
   }, [refreshKey, tab])
+
+  // Ao vivo: o banco avisa a cada voto/foto e o ranking é buscado de novo na hora.
+  // Se o aviso falhar, ainda atualiza sozinho a cada 15s enquanto o Ranking está aberto.
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout> | undefined
+    const load = () => { clearTimeout(t); t = setTimeout(() => api.ranking().then(setUsers).catch(() => {}), 250) }
+    const ch = sb.channel('beerrats-ranking').on('broadcast', { event: 'changed' }, load).subscribe()
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') load() }, 15000)
+    return () => { clearTimeout(t); clearInterval(poll); sb.removeChannel(ch) }
+  }, [])
 
   const [college, setCollege] = useState<string | null>(null)
   const [picker, setPicker] = useState(false)
@@ -81,18 +91,18 @@ export function Ranking() {
               const u = podium[i]
               if (!u) return <div key={i} className="podium__col" />
               return (
-                <div key={u.id} role="button" className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
+                <motion.div key={u.id} layout transition={MOVE} role="button" className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
                   {i === 0 && <span className="podium__crown"><IconCrown size={30} /></span>}
-                  <span className="podium__av">
+                  <motion.span className="podium__av" layoutId={`av-${u.id}`} transition={MOVE}>
                     <Avatar url={u.avatar_url} name={u.username} size={i === 0 ? 78 : 62} ring />
                     {session?.user.id !== u.id && <CommentBtn onClick={() => setCommentTo(u)} />}
-                  </span>
+                  </motion.span>
                   <strong>@{u.username}</strong>
                   <div className={`podium__base podium__base--${i + 1}`}>
                     <span className="podium__pos">{i + 1}º</span>
-                    <span className="podium__pts">{u.points} pts</span>
+                    <Pts className="podium__pts" n={u.points} suffix=" pts" />
                   </div>
-                </div>
+                </motion.div>
               )
             })}
           </div>
@@ -100,16 +110,16 @@ export function Ranking() {
           {rest.length > 0 && (
             <ol className="rank-list">
               {rest.map((u, k) => (
-                <li key={u.id} className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
+                <motion.li key={u.id} layout transition={MOVE} className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
                   <span className="rank-row__pos">{k + 4}º</span>
-                  <Avatar url={u.avatar_url} name={u.username} size={38} />
+                  <motion.span layoutId={`av-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
                   <div className="rank-row__who">
                     <strong>@{u.username}</strong>
                     {u.college && <span>{u.college}</span>}
                   </div>
-                  <span className="rank-row__pts">{u.points} <small>pts</small></span>
+                  <span className="rank-row__pts"><Pts n={u.points} /> <small>pts</small></span>
                   {session?.user.id !== u.id && <CommentBtn onClick={() => setCommentTo(u)} />}
-                </li>
+                </motion.li>
               ))}
             </ol>
           )}
@@ -182,5 +192,20 @@ function CommentSheet({ to, token, onClose, onSent }: { to: User; token: string;
         </button>
       </motion.div>
     </motion.div>
+  )
+}
+
+const MOVE = { type: 'spring' as const, stiffness: 380, damping: 34 }
+
+// Número de pontos que dá um pulinho amarelo quando muda
+function Pts({ n, suffix = '', className }: { n: number; suffix?: string; className?: string }) {
+  const prev = useRef(n)
+  const changed = prev.current !== n
+  useEffect(() => { prev.current = n }, [n])
+  return (
+    <motion.span key={n} className={className} style={{ display: 'inline-block' }}
+      initial={changed ? { scale: 1.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.5, ease: 'easeOut' }}>
+      {n}{suffix}
+    </motion.span>
   )
 }
