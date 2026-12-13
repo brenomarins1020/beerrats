@@ -5,26 +5,26 @@ import { compressImage } from '../lib/image'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
-import { IconCamera, IconImage, IconPlus, IconX } from './Icons'
+import { IconCamera, IconImage, IconX } from './Icons'
 
 const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar 🎉', 'Rato de bar 🐀', 'Bem gelada 🧊']
 
+// Menu de postar: abre ao tocar no botão Arena (estando na Arena). A dica aparece em cima dele.
 export function PublishFab() {
-  const { tab, viewing } = useStore()
-  const show = tab === 'arena' && !viewing
-  const [open, setOpen] = useState(false)
+  const { tab, viewing, postMenu: open, setPostMenu: setOpen } = useStore()
+  const onArena = tab === 'arena' && !viewing
   const [hint, setHint] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
 
-  // Dica "clique aqui" aparece toda vez que entra na Arena e some sozinha
   useEffect(() => {
-    if (!show) { setOpen(false); setHint(false); return }
+    if (!onArena) { setOpen(false); setHint(false); return }
     setHint(true)
-    const t = setTimeout(() => setHint(false), 4500)
+    const t = setTimeout(() => setHint(false), 5000)
     return () => clearTimeout(t)
-  }, [show])
+  }, [onArena]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (open) setHint(false) }, [open])
 
   const pick = (kind: 'cam' | 'gal') => {
     buzz(10)
@@ -43,46 +43,35 @@ export function PublishFab() {
       <input ref={galRef} className="pick-gal" type="file" accept="image/*" hidden onChange={onFile} />
 
       <AnimatePresence>
-        {open && (
-          <motion.div className="fab-backdrop" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
-        )}
+        {open && <motion.div className="fab-backdrop" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />}
       </AnimatePresence>
 
-      <AnimatePresence>
-        {show && (
-          <motion.div className="fab-zone" initial={{ opacity: 0, y: 20, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.6 }} transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
-            <AnimatePresence>
-              {open && (
-                <motion.div className="fab-menu" initial="hidden" animate="show" exit="hidden"
-                  variants={{ show: { transition: { staggerChildren: 0.06, staggerDirection: -1 } }, hidden: { transition: { staggerChildren: 0.04 } } }}>
-                  {[
-                    { k: 'cam' as const, label: 'Tirar foto', Icon: IconCamera },
-                    { k: 'gal' as const, label: 'Biblioteca de fotos', Icon: IconImage },
-                  ].map(({ k, label, Icon }) => (
-                    <motion.button key={k} className="fab-option" onClick={() => pick(k)}
-                      variants={{ hidden: { opacity: 0, y: 20, scale: 0.7 }, show: { opacity: 1, y: 0, scale: 1 } }}
-                      transition={{ type: 'spring', stiffness: 500, damping: 28 }} whileTap={{ scale: 0.94 }}>
-                      <span className="fab-option__icon"><Icon size={20} /></span>
-                      {label}
-                    </motion.button>
-                  ))}
-                </motion.div>
-              )}
-              {hint && !open && (
-                <motion.button className="fab-hint" onClick={() => { setHint(false); setOpen(true) }}
-                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: [0, -4, 0] }} exit={{ opacity: 0, y: 8 }}
-                  transition={{ y: { repeat: Infinity, duration: 1.4, ease: 'easeInOut' }, opacity: { duration: 0.25 } }}>
-                  Clique aqui e tire foto da sua cerveja 🍺
+      <div className="fab-zone">
+        <AnimatePresence>
+          {open && (
+            <motion.div key="menu" className="fab-menu" initial="hidden" animate="show" exit="hidden"
+              variants={{ show: { transition: { staggerChildren: 0.06, staggerDirection: -1 } }, hidden: { transition: { staggerChildren: 0.04 } } }}>
+              {[
+                { k: 'cam' as const, label: 'Tirar foto', Icon: IconCamera },
+                { k: 'gal' as const, label: 'Biblioteca de fotos', Icon: IconImage },
+              ].map(({ k, label, Icon }) => (
+                <motion.button key={k} className="fab-option" onClick={() => pick(k)}
+                  variants={{ hidden: { opacity: 0, y: 16, scale: 0.8 }, show: { opacity: 1, y: 0, scale: 1 } }}
+                  transition={{ type: 'spring', stiffness: 500, damping: 30 }} whileTap={{ scale: 0.94 }}>
+                  <span className="fab-option__icon"><Icon size={20} /></span>
+                  {label}
                 </motion.button>
-              )}
-            </AnimatePresence>
-            <motion.button className="fab" onClick={() => { buzz(10); setHint(false); setOpen((o) => !o) }} whileTap={{ scale: 0.88 }}
-              animate={{ rotate: open ? 135 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }} aria-label="Publicar foto">
-              <IconPlus size={30} />
+              ))}
+            </motion.div>
+          )}
+          {hint && !open && (
+            <motion.button key="hint" className="fab-hint" onClick={() => setOpen(true)}
+              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.3 }}>
+              Clique aqui e tire foto da sua cerveja 🍺
             </motion.button>
-          </motion.div>
-        )}
-      </AnimatePresence>
+          )}
+        </AnimatePresence>
+      </div>
 
       <AnimatePresence>{file && <Compose file={file} onClose={() => setFile(null)} />}</AnimatePresence>
     </>
@@ -120,7 +109,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
       setTimeout(() => {
         bump()
         openProfile(null)
-        setTab('feed')
+        setTab('arena')
         toast('+1 ponto! Foto no ar 🍺', 'quente')
         onClose()
       }, 1300)

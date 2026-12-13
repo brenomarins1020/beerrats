@@ -6,8 +6,6 @@ import { BottomNav } from './components/BottomNav'
 import { PublishFab } from './components/Publish'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
-import { Feed } from './screens/Feed'
-import { Reels } from './screens/Reels'
 import { Arena } from './screens/Arena'
 import { Ranking } from './screens/Ranking'
 import { Profile } from './screens/Profile'
@@ -38,9 +36,7 @@ function Main() {
     <div className="fill main-in">
       <main className="stage">
         {pane('ranking', <Ranking />)}
-        {pane('feed', <Feed />)}
         {pane('arena', <Arena />)}
-        {pane('reels', <Reels />)}
         {pane('profile', <Profile username={session.user.username} />)}
 
         <AnimatePresence>

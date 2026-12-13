@@ -3,7 +3,7 @@ import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post } from '../lib/types'
 import { timeAgo } from '../lib/time'
-import { IconFlame, IconSnow, IconTrash, IconX } from './Icons'
+import { IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
 
 export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: () => void; onDeleted?: () => void }) {
   const { session, toast, bump } = useStore()
@@ -28,8 +28,8 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
         <img src={post.image_url} alt="" />
         <div className="viewer__meta">
           <div className="post__stats">
-            <span className="stat stat--quente"><IconFlame size={16} /> {post.quentes} quentes</span>
-            <span className="stat stat--gelada"><IconSnow size={16} /> {post.geladas} geladas</span>
+            <span className="stat stat--quente"><IconThumbUp size={16} /> {post.quentes} no ponto</span>
+            <span className="stat stat--gelada"><IconThumbDown size={16} /> {post.geladas} {post.geladas === 1 ? 'xoxa' : 'xoxas'}</span>
             <span className="viewer__time">{timeAgo(post.created_at)}</span>
           </div>
           {post.caption && <p>{post.caption}</p>}

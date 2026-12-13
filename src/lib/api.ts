@@ -51,12 +51,13 @@ export const api = {
   arena: (token: string, limit = 15) => rpc<Post[]>('br_arena', { p_token: token, p_limit: limit }),
   vote: (token: string, postId: string, quente: boolean) =>
     rpc<{ ok: boolean }>('br_vote', { p_token: token, p_post_id: postId, p_quente: quente }),
+  arenaCount: (token: string) => rpc<number>('br_arena_count', { p_token: token }),
   ranking: () => rpc<User[]>('br_ranking', { p_limit: 200 }),
   profile: (token: string | null, username: string) =>
     rpc<{ user: User; posts: Post[] }>('br_profile', { p_token: token, p_username: username }),
 }
 
-export async function uploadImage(blob: Blob, folder: 'posts' | 'avatars'): Promise<string> {
+export async function uploadImage(blob: Blob, folder: 'posts' | 'avatars' | 'covers'): Promise<string> {
   const path = `${folder}/${crypto.randomUUID()}.jpg`
   const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
   if (error) throw new ApiError('upload_failed')

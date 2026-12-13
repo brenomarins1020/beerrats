@@ -1,41 +1,108 @@
-import { motion } from 'framer-motion'
-import { useStore, type Tab } from '../lib/store'
+import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { useStore, TABS, type Tab } from '../lib/store'
 import { buzz } from '../lib/haptics'
-import { IconHome, IconMug, IconPlay, IconTrophy, IconUser } from './Icons'
+import { IconCamera, IconMug, IconTrophy, IconUser } from './Icons'
 
-const ITEMS: { id: Tab; label: string; Icon: typeof IconHome }[] = [
-  { id: 'ranking', label: 'Ranking', Icon: IconTrophy },
-  { id: 'feed', label: 'Feed', Icon: IconHome },
-  { id: 'arena', label: 'Arena', Icon: IconMug },
-  { id: 'reels', label: 'Reels', Icon: IconPlay },
-  { id: 'profile', label: 'Perfil', Icon: IconUser },
-]
+const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: 'Arena', profile: 'Perfil' }
+const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser }
 
+// Barra de baixo: dá pra tocar ou arrastar o dedo — o quadrado amarelo acompanha.
 export function BottomNav() {
-  const { tab, setTab, openProfile } = useStore()
-  const go = (t: Tab) => {
+  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu } = useStore()
+  const ref = useRef<HTMLElement>(null)
+  const [w, setW] = useState(0)
+  const [hover, setHover] = useState<number | null>(null)
+  const pillX = useMotionValue(0)
+  const drag = useRef<{ startX: number; moved: boolean; id: number } | null>(null)
+
+  const slot = w / TABS.length
+  const pillW = Math.max(0, slot - 20)
+  const posOf = (i: number) => i * slot + (slot - pillW) / 2
+
+  useLayoutEffect(() => {
+    const el = ref.current
+    if (!el) return
+    const ro = new ResizeObserver(() => setW(el.clientWidth))
+    ro.observe(el)
+    setW(el.clientWidth)
+    return () => ro.disconnect()
+  }, [])
+
+  useEffect(() => {
+    if (!w || drag.current) return
+    animate(pillX, posOf(TABS.indexOf(tab)), { type: 'spring', stiffness: 520, damping: 38 })
+  }, [tab, w]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const idxAt = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    return Math.min(TABS.length - 1, Math.max(0, Math.floor((clientX - r.left) / slot)))
+  }
+  const follow = (clientX: number) => {
+    const r = ref.current!.getBoundingClientRect()
+    const x = clientX - r.left - pillW / 2
+    pillX.set(Math.min(posOf(TABS.length - 1), Math.max(posOf(0), x)))
+  }
+
+  const onDown = (e: React.PointerEvent) => {
+    ;(e.currentTarget as Element).setPointerCapture(e.pointerId)
+    drag.current = { startX: e.clientX, moved: false, id: e.pointerId }
+    setHover(idxAt(e.clientX))
+  }
+  const onMove = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    if (!d.moved && Math.abs(e.clientX - d.startX) > 6) d.moved = true
+    if (d.moved) {
+      follow(e.clientX)
+      const i = idxAt(e.clientX)
+      if (i !== hover) { setHover(i); buzz(5) }
+    }
+  }
+  const onUp = (e: React.PointerEvent) => {
+    const d = drag.current
+    if (!d || d.id !== e.pointerId) return
+    drag.current = null
+    setHover(null)
+    const next = TABS[idxAt(e.clientX)]
     buzz(8)
     openProfile(null)
-    setTab(t)
+    // Toque no botão Arena quando já está na Arena = postar foto
+    if (!d.moved && next === 'arena' && tab === 'arena') setPostMenu(!postMenu)
+    else { setPostMenu(false); setTab(next) }
+    animate(pillX, posOf(TABS.indexOf(next)), { type: 'spring', stiffness: 520, damping: 38 })
   }
+  const onCancel = () => {
+    drag.current = null
+    setHover(null)
+    animate(pillX, posOf(TABS.indexOf(tab)), { type: 'spring', stiffness: 520, damping: 38 })
+  }
+
+  const lit = hover ?? TABS.indexOf(tab)
+
   return (
-    <nav className={`nav ${tab === 'reels' ? 'nav--dark' : ''}`}>
-      {ITEMS.map(({ id, label, Icon }) =>
-        id === 'arena' ? (
-          <button key={id} className="nav__arena-slot" onClick={() => go(id)} aria-label="Arena">
-            <motion.span className={`nav__arena ${tab === id ? 'is-active' : ''}`} whileTap={{ scale: 0.86 }}>
-              <Icon size={28} />
-            </motion.span>
-            <span className="nav__label">Arena</span>
-          </button>
-        ) : (
-          <motion.button key={id} className={`nav__item ${tab === id ? 'is-active' : ''}`} onClick={() => go(id)} whileTap={{ scale: 0.85 }}>
-            {tab === id && <motion.span layoutId="nav-pill" className="nav__pill" transition={{ type: 'spring', stiffness: 500, damping: 36 }} />}
-            <Icon size={23} />
-            <span className="nav__label">{label}</span>
-          </motion.button>
-        ),
-      )}
+    <nav ref={ref} className="nav" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
+      {w > 0 && <motion.span className="nav__pill" style={{ x: pillX, width: pillW }} />}
+      {TABS.map((id, i) => {
+        const Icon = id === 'arena' && tab === 'arena' ? IconCamera : ICONS[id]
+        return (
+          <div key={id} className={`nav__item ${lit === i ? 'is-active' : ''}`} role="button" aria-label={LABELS[id]}>
+            <span className="nav__icon">
+              <Icon size={id === 'arena' ? 27 : 24} />
+              <AnimatePresence>
+                {id === 'arena' && arenaCount > 0 && (
+                  <motion.span key="badge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
+                    <motion.span key={arenaCount} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
+                      +{arenaCount > 99 ? 99 : arenaCount}
+                    </motion.span>
+                  </motion.span>
+                )}
+              </AnimatePresence>
+            </span>
+            <span className="nav__label">{id === 'arena' && tab === 'arena' ? 'Postar' : LABELS[id]}</span>
+          </div>
+        )
+      })}
     </nav>
   )
 }

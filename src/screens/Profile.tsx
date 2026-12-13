@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post, User } from '../lib/types'
-import { COVERS, coverBg } from '../lib/covers'
+import { COVERS, coverBg, isPhotoCover } from '../lib/covers'
+import { compressImage } from '../lib/image'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
@@ -20,6 +21,8 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
   const [raw, setRaw] = useState<File | null>(null)
   const [coverPicker, setCoverPicker] = useState(false)
   const [busy, setBusy] = useState(false)
+  const [coverBusy, setCoverBusy] = useState(false)
+  const coverRef = useRef<HTMLInputElement>(null)
   const mine = session?.user.username === username
   const visible = asOverlay || tab === 'profile'
 
@@ -45,6 +48,22 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
       toast((e as Error).message, 'gelada')
     } finally {
       setBusy(false)
+    }
+  }
+
+  const onCoverFile = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (!f) return
+    setCoverBusy(true)
+    try {
+      await save({ cover: await uploadImage(await compressImage(f, 1280, 0.82), 'covers') })
+      toast('Fundo atualizado 🖼️', 'quente')
+      setCoverPicker(false)
+    } catch (err) {
+      toast((err as Error).message, 'gelada')
+    } finally {
+      setCoverBusy(false)
     }
   }
 
@@ -81,8 +100,8 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <div className="profile__stats">
               {[
                 { label: 'fotos', value: u.posts },
-                { label: 'quentes', value: u.quentes, cls: 'txt-quente' },
-                { label: 'geladas', value: u.geladas, cls: 'txt-gelada' },
+                { label: 'no ponto', value: u.quentes, cls: 'txt-quente' },
+                { label: 'xoxas', value: u.geladas, cls: 'txt-gelada' },
               ].map((s) => (
                 <div key={s.label} className="pstat">
                   <strong className={s.cls}>{s.value}</strong>
@@ -100,13 +119,13 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
           <h3 className="profile__section">Fotos com bebida</h3>
           {data.posts.length === 0 ? (
-            <p className="profile__none">{mine ? 'Você ainda não postou nada. Vai na Arena e toca no +.' : 'Esse rato ainda não postou nada.'}</p>
+            <p className="profile__none">{mine ? 'Você ainda não postou nada. Vai na Arena e toca no botão de baixo pra postar.' : 'Esse rato ainda não postou nada.'}</p>
           ) : (
             <div className="grid">
               {data.posts.map((p) => (
                 <button key={p.id} className="grid__item" onClick={() => setOpen(p)}>
                   <img src={p.image_url} alt="" loading="lazy" />
-                  {p.quentes > 0 && <span className="grid__badge">🔥 {p.quentes}</span>}
+                  {p.quentes > 0 && <span className="grid__badge">👍 {p.quentes}</span>}
                 </button>
               ))}
             </div>
@@ -123,7 +142,12 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
               <span className="sheet__grip" />
               <h3 className="sheet__title">Fundo do perfil</h3>
+              <input ref={coverRef} type="file" accept="image/*" hidden onChange={onCoverFile} />
               <div className="swatches">
+                <button className={`swatch swatch--photo ${isPhotoCover(u.cover) ? 'is-on' : ''}`} onClick={() => coverRef.current?.click()} aria-label="Foto da galeria"
+                  style={isPhotoCover(u.cover) ? { background: coverBg(u.cover) } : undefined}>
+                  {coverBusy ? <span className="dots dots--sm"><i /><i /><i /></span> : <IconImage size={20} />}
+                </button>
                 {Object.keys(COVERS).map((id) => (
                   <button key={id} className={`swatch ${u.cover === id ? 'is-on' : ''}`} style={{ background: COVERS[id] }} aria-label={id}
                     onClick={() => save({ cover: id }).catch((e) => toast((e as Error).message, 'gelada'))} />

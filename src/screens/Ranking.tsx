@@ -6,7 +6,7 @@ import type { User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { IconCrown } from '../components/Icons'
-import { Empty } from './Feed'
+import { Empty } from '../components/Empty'
 
 export function Ranking() {
   const { session, refreshKey, openProfile, tab } = useStore()

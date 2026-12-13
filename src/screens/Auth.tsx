@@ -11,7 +11,7 @@ const cleanUser = (v: string) => v.toLowerCase().replace(/[^a-z0-9_.]/g, '').sli
 
 export function Auth() {
   const { setSession, setOnboarding } = useStore()
-  const [mode, setMode] = useState<'login' | 'signup'>('login')
+  const [mode, setMode] = useState<'login' | 'signup'>('signup')
   const [username, setUsername] = useState('')
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
@@ -48,8 +48,8 @@ export function Auth() {
   return (
     <div className="auth">
       <div className="auth__glow" />
-      {Array.from({ length: 10 }).map((_, i) => (
-        <span key={i} className="auth__bubble" style={{ left: `${(i * 29 + 7) % 100}%`, width: 5 + (i % 4) * 4, height: 5 + (i % 4) * 4, animationDelay: `${(i * 0.7) % 6}s`, animationDuration: `${7 + (i % 5)}s` }} />
+      {Array.from({ length: 8 }).map((_, i) => (
+        <span key={i} className="auth__bubble" style={{ left: `${(i * 29 + 7) % 100}%`, width: 4 + (i % 4) * 3, height: 4 + (i % 4) * 3, animationDelay: `-${(i * 4.3) % 26}s`, animationDuration: `${22 + (i % 4) * 4}s` }} />
       ))}
 
       <div className="auth__inner">
@@ -67,7 +67,7 @@ export function Auth() {
 
         <motion.div className="auth__panel" initial={{ opacity: 0, y: 24 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2, duration: 0.5, ease: [0.22, 1, 0.36, 1] }}>
           <div className="seg">
-            {(['login', 'signup'] as const).map((m) => (
+            {(['signup', 'login'] as const).map((m) => (
               <button key={m} type="button" className={`seg__btn ${mode === m ? 'is-active' : ''}`} onClick={() => switchMode(m)}>
                 {mode === m && <motion.span layoutId="auth-seg" className="seg__pill" transition={{ type: 'spring', stiffness: 500, damping: 38 }} />}
                 <span>{m === 'login' ? 'Entrar' : 'Criar conta'}</span>

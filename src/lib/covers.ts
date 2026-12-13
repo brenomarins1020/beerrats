@@ -9,4 +9,6 @@ export const COVERS: Record<string, string> = {
   sunset: 'linear-gradient(135deg, #ffd36e 0%, #ff6a88 50%, #6a3093 100%)',
   night: 'linear-gradient(135deg, #4b4b5c 0%, #1e1e28 60%, #0b0b10 100%)',
 }
-export const coverBg = (id?: string | null) => COVERS[id ?? 'amber'] ?? COVERS.amber
+export const isPhotoCover = (id?: string | null) => !!id && /^(https?:|blob:|data:)/.test(id)
+export const coverBg = (id?: string | null) =>
+  isPhotoCover(id) ? `center / cover no-repeat url("${id}")` : COVERS[id ?? 'amber'] ?? COVERS.amber

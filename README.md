@@ -6,16 +6,15 @@ A rede social de quem bebe. Poste foto da sua bebida, vote **quente** ou **gelad
 | Ação | Pontos |
 |---|---|
 | 📸 Postar uma foto | **+1** |
-| 👍🔥 Receber **quente** na Arena | **+2** |
-| 👎🧊 Receber **gelada** na Arena | 0 |
+| 👍 Receber **no ponto** na Arena | **+2** |
+| 👎 Receber **xoxa** na Arena | 0 |
 
 ## Telas
+Menu de baixo com 3 botões (dá pra tocar ou arrastar o dedo):
 - **Ranking** (esquerda) — pódio do 1º ao 3º e lista dos demais
-- **Feed** — todas as postagens
-- **Arena** (centro) — estilo Tinder: direita = quente 👍🔥, esquerda = gelada 👎🧊. O botão **+** aparece aqui → *Tirar foto* ou *Biblioteca de fotos* → descrição → publicar
-- **Reels** — fotos em tela cheia, as mais quentes primeiro
-- **Perfil** — foto, fundo, fotos postadas, quentes e geladas recebidas
-- **Cadastro** — usuário (minúsculo) + senha + confirmar senha → foto de perfil com ajuste → fundo + faculdade
+- **Arena** (centro) — estilo Tinder: direita = no ponto 👍, esquerda = xoxa 👎. Badge vermelho com quantas fotos novas tem. Tocar de novo no botão Arena → *Tirar foto* ou *Biblioteca de fotos* → descrição → publicar
+- **Perfil** (direita) — foto, fundo (cor ou foto), fotos postadas, no ponto e xoxas recebidos
+- **Cadastro** — usuário (minúsculo) + senha + confirmar senha → foto de perfil com ajuste → fundo + faculdade (busca numa lista pronta)
 
 ## Stack
 - React + Vite + TypeScript + Framer Motion

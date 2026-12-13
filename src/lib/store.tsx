@@ -2,8 +2,8 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api } from './api'
 import type { Session, User } from './types'
 
-export type Tab = 'ranking' | 'feed' | 'arena' | 'reels' | 'profile'
-export const TABS: Tab[] = ['ranking', 'feed', 'arena', 'reels', 'profile']
+export type Tab = 'ranking' | 'arena' | 'profile'
+export const TABS: Tab[] = ['ranking', 'arena', 'profile']
 
 type Toast = { id: number; text: string; tone?: 'gelada' | 'quente' | 'info' }
 
@@ -22,6 +22,11 @@ type Store = {
   logout: () => void
   onboarding: boolean
   setOnboarding: (v: boolean) => void
+  postMenu: boolean
+  setPostMenu: (v: boolean) => void
+  arenaCount: number
+  setArenaCount: (fn: (n: number) => number) => void
+  refreshArenaCount: () => void
 }
 
 const Ctx = createContext<Store>(null!)
@@ -35,7 +40,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       return null
     }
   })
-  const [tab, setTab] = useState<Tab>('feed')
+  const [tab, setTab] = useState<Tab>('arena')
+  const [postMenu, setPostMenu] = useState(false)
+  const [arenaCount, setArenaCountState] = useState(0)
+  const setArenaCount = useCallback((fn: (n: number) => number) => setArenaCountState((n) => Math.max(0, fn(n))), [])
   const [refreshKey, setRefresh] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
@@ -71,7 +79,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     if (session) api.signOut(session.token).catch(() => {})
     setSession(null)
     setOnboarding(false)
-    setTab('feed')
+    setTab('arena')
     setViewing(null)
   }, [session, setSession, setOnboarding])
 
@@ -84,13 +92,31 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session?.token, refreshKey])
 
+  const token = session?.token
+  const refreshArenaCount = useCallback(() => {
+    if (!token) return
+    api.arenaCount(token).then((n) => setArenaCountState(n)).catch(() => {})
+  }, [token])
+
+  // Badge de fotos novas: atualiza a cada 20s e quando o app volta pra frente
+  useEffect(() => {
+    if (!token) return
+    refreshArenaCount()
+    const id = setInterval(refreshArenaCount, 20000)
+    const onVis = () => document.visibilityState === 'visible' && refreshArenaCount()
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+  }, [token, refreshArenaCount])
+
   const value = useMemo<Store>(
     () => ({
       session, setSession, updateUser, tab, setTab, refreshKey,
       bump: () => setRefresh((k) => k + 1),
       viewing, openProfile: setViewing, toasts, toast, logout, onboarding, setOnboarding,
+      postMenu, setPostMenu, arenaCount, setArenaCount, refreshArenaCount,
     }),
-    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout, onboarding, setOnboarding],
+    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout, onboarding, setOnboarding,
+      postMenu, arenaCount, setArenaCount, refreshArenaCount],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }
