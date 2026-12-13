@@ -1,44 +1,50 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
-import { squareCrop } from '../lib/image'
 import { useStore } from '../lib/store'
 import type { Post, User } from '../lib/types'
+import { COVERS, coverBg } from '../lib/covers'
 import { Avatar } from '../components/Avatar'
-import { CountUp } from '../components/CountUp'
 import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
-import { IconBack, IconCamera, IconLogout } from '../components/Icons'
+import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
+import { AvatarCropper } from '../components/AvatarCropper'
+import { IconBack, IconCamera, IconImage, IconLogout } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const { session, refreshKey, openProfile, logout, updateUser, toast, bump } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab } = useStore()
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Post | null>(null)
-  const [uploading, setUploading] = useState(false)
-  const fileRef = useRef<HTMLInputElement>(null)
-  const mine = session?.user.username.toLowerCase() === username.toLowerCase()
+  const [sheet, setSheet] = useState(false)
+  const [raw, setRaw] = useState<File | null>(null)
+  const [coverPicker, setCoverPicker] = useState(false)
+  const [busy, setBusy] = useState(false)
+  const mine = session?.user.username === username
+  const visible = asOverlay || tab === 'profile'
 
   useEffect(() => {
-    setError('')
-    api.profile(session?.token ?? null, username).then(setData).catch((e) => setError((e as Error).message))
-  }, [username, refreshKey, session?.token])
+    if (!visible) return
+    api.profile(session?.token ?? null, username).then((d) => { setData(d); setError('') }).catch((e) => setError((e as Error).message))
+  }, [username, refreshKey, session?.token, visible])
 
-  const changeAvatar = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]
-    e.target.value = ''
-    if (!f || !session) return
-    setUploading(true)
+  const save = async (p: { avatar_url?: string; cover?: string }) => {
+    if (!session) return
+    const u = await api.updateProfile(session.token, p)
+    updateUser(u)
+    setData((d) => (d ? { ...d, user: u } : d))
+  }
+
+  const onCropped = async (blob: Blob) => {
+    setRaw(null)
+    setBusy(true)
     try {
-      const url = await uploadImage(await squareCrop(f), 'avatars')
-      const u = await api.updateProfile(session.token, url)
-      updateUser(u)
-      bump()
-      toast('Foto de perfil atualizada 📸', 'gelada')
-    } catch (err) {
-      toast((err as Error).message, 'quente')
+      await save({ avatar_url: await uploadImage(blob, 'avatars') })
+      toast('Foto de perfil atualizada 📸', 'quente')
+    } catch (e) {
+      toast((e as Error).message, 'gelada')
     } finally {
-      setUploading(false)
+      setBusy(false)
     }
   }
 
@@ -46,65 +52,62 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
   return (
     <div className="screen screen--scroll profile">
-      <div className="profile__cover">
+      <div className="profile__cover" style={{ background: coverBg(u?.cover) }}>
         {asOverlay && (
-          <motion.button className="icon-btn icon-btn--glass profile__back" onClick={() => openProfile(null)} whileTap={{ scale: 0.9 }} aria-label="Voltar">
-            <IconBack />
-          </motion.button>
+          <button className="icon-btn icon-btn--glass profile__back" onClick={() => openProfile(null)} aria-label="Voltar"><IconBack /></button>
         )}
         {mine && !asOverlay && (
-          <motion.button className="icon-btn icon-btn--glass profile__logout" onClick={() => confirm('Sair da conta?') && logout()} whileTap={{ scale: 0.9 }} aria-label="Sair">
-            <IconLogout size={20} />
-          </motion.button>
+          <div className="profile__tools">
+            <button className="icon-btn icon-btn--glass" onClick={() => setCoverPicker(true)} aria-label="Trocar fundo"><IconImage size={19} /></button>
+            <button className="icon-btn icon-btn--glass" onClick={() => confirm('Sair da conta?') && logout()} aria-label="Sair"><IconLogout size={19} /></button>
+          </div>
         )}
       </div>
 
-      {error && <p className="profile__error">{error}</p>}
+      {error && !u && <p className="profile__none">{error}</p>}
       {!u && !error && <Spinner />}
 
       {u && (
         <>
-          <div className="profile__id">
-            <motion.div className="profile__avatar" initial={{ scale: 0.5, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ type: 'spring', stiffness: 260, damping: 18 }}>
-              <Avatar url={u.avatar_url} name={u.username} size={104} ring />
+          <div className="profile__top">
+            <div className="profile__avatar">
+              <Avatar url={u.avatar_url} name={u.username} size={92} ring />
               {mine && (
-                <button className="profile__cam" onClick={() => fileRef.current?.click()} aria-label="Trocar foto">
-                  {uploading ? <motion.span animate={{ rotate: 360 }} transition={{ repeat: Infinity, duration: 0.9, ease: 'linear' }}>🍺</motion.span> : <IconCamera size={16} />}
+                <button className="profile__cam" onClick={() => setSheet(true)} aria-label="Trocar foto">
+                  {busy ? <span className="dots dots--sm"><i /><i /><i /></span> : <IconCamera size={15} />}
                 </button>
               )}
-              <input ref={fileRef} type="file" accept="image/*" hidden onChange={changeAvatar} />
-            </motion.div>
-            <motion.h2 initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.1 }}>@{u.username}</motion.h2>
-            <motion.p className="profile__college" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.15 }}>🎓 {u.college}</motion.p>
-            <motion.span className="profile__rank" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.3, type: 'spring', stiffness: 400, damping: 15 }}>
-              #{u.rank} no ranking geral
-            </motion.span>
+            </div>
+            <div className="profile__stats">
+              {[
+                { label: 'fotos', value: u.posts },
+                { label: 'quentes', value: u.quentes, cls: 'txt-quente' },
+                { label: 'geladas', value: u.geladas, cls: 'txt-gelada' },
+              ].map((s) => (
+                <div key={s.label} className="pstat">
+                  <strong className={s.cls}>{s.value}</strong>
+                  <span>{s.label}</span>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <div className="profile__stats">
-            {[
-              { label: 'chopps', value: u.chopps, big: true },
-              { label: 'fotos', value: u.posts },
-              { label: 'geladas', value: u.geladas },
-              { label: 'quentes', value: u.quentes },
-            ].map((s, i) => (
-              <motion.div key={s.label} className={`pstat ${s.big ? 'pstat--big' : ''}`} initial={{ y: 20, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.2 + i * 0.06 }}>
-                <strong><CountUp value={s.value} /></strong>
-                <span>{s.label}</span>
-              </motion.div>
-            ))}
+          <div className="profile__id">
+            <h2>@{u.username}</h2>
+            {u.college && <p className="profile__college">🎓 {u.college}</p>}
+            <span className="profile__rank">🏆 {u.rank}º no ranking · {u.points} pts</span>
           </div>
 
-          <h3 className="profile__section">🍺 Fotos com bebida</h3>
+          <h3 className="profile__section">Fotos com bebida</h3>
           {data.posts.length === 0 ? (
-            <p className="profile__none">{mine ? 'Você ainda não postou nada. Toca no + e solta o primeiro chopp!' : 'Esse rato ainda não postou nada.'}</p>
+            <p className="profile__none">{mine ? 'Você ainda não postou nada. Vai na Arena e toca no +.' : 'Esse rato ainda não postou nada.'}</p>
           ) : (
             <div className="grid">
-              {data.posts.map((p, i) => (
-                <motion.button key={p.id} className="grid__item" onClick={() => setOpen(p)} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} transition={{ delay: 0.25 + Math.min(i, 12) * 0.03 }} whileTap={{ scale: 0.95 }}>
+              {data.posts.map((p) => (
+                <button key={p.id} className="grid__item" onClick={() => setOpen(p)}>
                   <img src={p.image_url} alt="" loading="lazy" />
-                  {p.geladas > 0 && <span className="grid__badge">🧊 {p.geladas}</span>}
-                </motion.button>
+                  {p.quentes > 0 && <span className="grid__badge">🔥 {p.quentes}</span>}
+                </button>
               ))}
             </div>
           )}
@@ -112,6 +115,25 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
       )}
 
       <AnimatePresence>{open && <PostViewer post={open} onClose={() => setOpen(null)} />}</AnimatePresence>
+      <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
+      <AnimatePresence>{raw && <AvatarCropper file={raw} onCancel={() => setRaw(null)} onDone={onCropped} />}</AnimatePresence>
+      <AnimatePresence>
+        {coverPicker && u && (
+          <motion.div className="sheet-backdrop" onClick={() => setCoverPicker(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+              <span className="sheet__grip" />
+              <h3 className="sheet__title">Fundo do perfil</h3>
+              <div className="swatches">
+                {Object.keys(COVERS).map((id) => (
+                  <button key={id} className={`swatch ${u.cover === id ? 'is-on' : ''}`} style={{ background: COVERS[id] }} aria-label={id}
+                    onClick={() => save({ cover: id }).catch((e) => toast((e as Error).message, 'gelada'))} />
+                ))}
+              </div>
+              <button className="sheet__cancel" onClick={() => setCoverPicker(false)}>Pronto</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }

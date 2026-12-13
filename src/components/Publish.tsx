@@ -11,11 +11,20 @@ const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar �
 
 export function PublishFab() {
   const { tab, viewing } = useStore()
-  const top = tab === 'arena' && !viewing
+  const show = tab === 'arena' && !viewing
   const [open, setOpen] = useState(false)
+  const [hint, setHint] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
+
+  // Dica "clique aqui" aparece toda vez que entra na Arena e some sozinha
+  useEffect(() => {
+    if (!show) { setOpen(false); setHint(false); return }
+    setHint(true)
+    const t = setTimeout(() => setHint(false), 4500)
+    return () => clearTimeout(t)
+  }, [show])
 
   const pick = (kind: 'cam' | 'gal') => {
     buzz(10)
@@ -39,30 +48,41 @@ export function PublishFab() {
         )}
       </AnimatePresence>
 
-      <div className={`fab-zone ${top ? 'fab-zone--top' : ''}`}>
-        <AnimatePresence>
-          {open && (
-            <motion.div className="fab-menu" initial="hidden" animate="show" exit="hidden"
-              variants={{ show: { transition: { staggerChildren: 0.06, staggerDirection: -1 } }, hidden: { transition: { staggerChildren: 0.04 } } }}>
-              {[
-                { k: 'cam' as const, label: 'Tirar agora', Icon: IconCamera },
-                { k: 'gal' as const, label: 'Galeria', Icon: IconImage },
-              ].map(({ k, label, Icon }) => (
-                <motion.button key={k} className="fab-option" onClick={() => pick(k)}
-                  variants={{ hidden: { opacity: 0, y: top ? -24 : 24, scale: 0.6 }, show: { opacity: 1, y: 0, scale: 1 } }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 26 }} whileTap={{ scale: 0.92 }}>
-                  <span className="fab-option__icon"><Icon size={20} /></span>
-                  {label}
+      <AnimatePresence>
+        {show && (
+          <motion.div className="fab-zone" initial={{ opacity: 0, y: 20, scale: 0.6 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: 20, scale: 0.6 }} transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
+            <AnimatePresence>
+              {open && (
+                <motion.div className="fab-menu" initial="hidden" animate="show" exit="hidden"
+                  variants={{ show: { transition: { staggerChildren: 0.06, staggerDirection: -1 } }, hidden: { transition: { staggerChildren: 0.04 } } }}>
+                  {[
+                    { k: 'cam' as const, label: 'Tirar foto', Icon: IconCamera },
+                    { k: 'gal' as const, label: 'Biblioteca de fotos', Icon: IconImage },
+                  ].map(({ k, label, Icon }) => (
+                    <motion.button key={k} className="fab-option" onClick={() => pick(k)}
+                      variants={{ hidden: { opacity: 0, y: 20, scale: 0.7 }, show: { opacity: 1, y: 0, scale: 1 } }}
+                      transition={{ type: 'spring', stiffness: 500, damping: 28 }} whileTap={{ scale: 0.94 }}>
+                      <span className="fab-option__icon"><Icon size={20} /></span>
+                      {label}
+                    </motion.button>
+                  ))}
+                </motion.div>
+              )}
+              {hint && !open && (
+                <motion.button className="fab-hint" onClick={() => { setHint(false); setOpen(true) }}
+                  initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: [0, -4, 0] }} exit={{ opacity: 0, y: 8 }}
+                  transition={{ y: { repeat: Infinity, duration: 1.4, ease: 'easeInOut' }, opacity: { duration: 0.25 } }}>
+                  Clique aqui e tire foto da sua cerveja 🍺
                 </motion.button>
-              ))}
-            </motion.div>
-          )}
-        </AnimatePresence>
-        <motion.button className="fab" onClick={() => { buzz(10); setOpen((o) => !o) }} whileTap={{ scale: 0.88 }}
-          animate={{ rotate: open ? 135 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }} aria-label="Publicar foto">
-          <IconPlus size={28} />
-        </motion.button>
-      </div>
+              )}
+            </AnimatePresence>
+            <motion.button className="fab" onClick={() => { buzz(10); setHint(false); setOpen((o) => !o) }} whileTap={{ scale: 0.88 }}
+              animate={{ rotate: open ? 135 : 0 }} transition={{ type: 'spring', stiffness: 400, damping: 20 }} aria-label="Publicar foto">
+              <IconPlus size={30} />
+            </motion.button>
+          </motion.div>
+        )}
+      </AnimatePresence>
 
       <AnimatePresence>{file && <Compose file={file} onClose={() => setFile(null)} />}</AnimatePresence>
     </>
@@ -101,13 +121,13 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
         bump()
         openProfile(null)
         setTab('feed')
-        toast('+1 chopp! Foto no ar 🍺', 'gelada')
+        toast('+1 ponto! Foto no ar 🍺', 'quente')
         onClose()
       }, 1300)
     } catch (e) {
       setStage('edit')
       setProgress(0)
-      toast((e as Error).message || 'Não rolou publicar, tenta de novo', 'quente')
+      toast((e as Error).message || 'Não rolou publicar, tenta de novo', 'gelada')
     }
   }
 
@@ -151,7 +171,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
             </motion.div>
             <AnimatePresence mode="wait">
               <motion.p key={stage} className="publishing__text" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }}>
-                {stage === 'done' ? 'Saiu! +1 chopp 🍻' : 'Tirando o chopp…'}
+                {stage === 'done' ? 'Postado! +1 ponto 🍻' : 'Enchendo o copo…'}
               </motion.p>
             </AnimatePresence>
           </motion.div>

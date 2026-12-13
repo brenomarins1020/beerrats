@@ -15,9 +15,11 @@ export function Reels() {
   const [active, setActive] = useState(0)
   const wrap = useRef<HTMLDivElement>(null)
 
+  const { tab } = useStore()
   useEffect(() => {
-    api.feed(session?.token ?? null, 'hot', 40, 0).then(setPosts).catch(() => setPosts([]))
-  }, [refreshKey, session?.token])
+    if (tab !== 'reels') return
+    api.feed(session?.token ?? null, 'hot', 40, 0).then(setPosts).catch(() => setPosts((p) => p ?? []))
+  }, [refreshKey, session?.token, tab])
 
   const onScroll = () => {
     const el = wrap.current
@@ -25,12 +27,12 @@ export function Reels() {
   }
 
   if (!posts) return <div className="screen reels reels--loading"><Spinner /></div>
-  if (posts.length === 0) return <div className="screen reels"><Empty title="Sem reels ainda" text="Posta uma foto e ela aparece aqui pra geral 🍻" /></div>
+  if (posts.length === 0) return <div className="screen reels"><Empty title="Sem reels ainda" text="Vai na Arena, toca no + e posta a primeira 🍻" /></div>
 
   return (
     <div className="screen reels" ref={wrap} onScroll={onScroll}>
       <div className="reels__title">Reels 🔥</div>
-      {posts.map((p, i) => <Reel key={p.id} post={p} active={i === active} near={Math.abs(i - active) <= 2} />)}
+      {posts.map((p, i) => <Reel key={p.id} post={p} active={tab === 'reels' && i === active} near={Math.abs(i - active) <= 2} />)}
     </div>
   )
 }
@@ -53,8 +55,8 @@ function Reel({ post, active, near }: { post: Post; active: boolean; near: boole
       )}
       <div className="reel__shade" />
       <motion.div className="reel__side" initial={false} animate={active ? { opacity: 1, x: 0 } : { opacity: 0, x: 20 }} transition={{ delay: 0.15 }}>
-        <div className="reel__count reel__count--gelada"><IconSnow size={26} /><span>{post.geladas}</span></div>
         <div className="reel__count reel__count--quente"><IconFlame size={26} /><span>{post.quentes}</span></div>
+        <div className="reel__count reel__count--gelada"><IconSnow size={26} /><span>{post.geladas}</span></div>
       </motion.div>
       <motion.div className="reel__info" initial={false} animate={active ? { opacity: 1, y: 0 } : { opacity: 0, y: 24 }} transition={{ type: 'spring', stiffness: 200, damping: 24 }}>
         <button className="reel__author" onClick={() => openProfile(post.author.username)}>

@@ -96,3 +96,17 @@ export const IconRefresh = ({ size, ...p }: P) => (
     <path d="M21 12a9 9 0 1 1-2.6-6.4L21 8M21 3v5h-5" />
   </svg>
 )
+
+// Joinha pegando fogo (QUENTE) e joinha pra baixo com gelo atrás (GELADA)
+export const IconThumbFire = ({ size = 34 }: { size?: number }) => (
+  <span className="thumb" style={{ fontSize: size * 0.82, width: size, height: size }}>
+    <span className="thumb__back thumb__back--fire">🔥</span>
+    <span className="thumb__front">👍</span>
+  </span>
+)
+export const IconThumbIce = ({ size = 34 }: { size?: number }) => (
+  <span className="thumb" style={{ fontSize: size * 0.82, width: size, height: size }}>
+    <span className="thumb__back thumb__back--ice">🧊</span>
+    <span className="thumb__front">👎</span>
+  </span>
+)

@@ -1,0 +1,102 @@
+import { motion } from 'framer-motion'
+import { useEffect, useRef, useState } from 'react'
+
+type Pt = { x: number; y: number }
+
+// Ajustar a foto de perfil: arrastar para posicionar, pinça/slider para zoom.
+export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel: () => void; onDone: (b: Blob, preview: string) => void }) {
+  const [img, setImg] = useState<HTMLImageElement | null>(null)
+  const [zoom, setZoom] = useState(1)
+  const [off, setOff] = useState<Pt>({ x: 0, y: 0 })
+  const S = Math.min(300, window.innerWidth - 60)
+  const pointers = useRef(new Map<number, Pt>())
+  const start = useRef<{ pts: Pt[]; zoom: number; off: Pt }>({ pts: [], zoom: 1, off: { x: 0, y: 0 } })
+
+  useEffect(() => {
+    const url = URL.createObjectURL(file)
+    const i = new Image()
+    i.onload = () => setImg(i)
+    i.src = url
+    return () => URL.revokeObjectURL(url)
+  }, [file])
+
+  const base = img ? S / Math.min(img.naturalWidth, img.naturalHeight) : 1
+  const k = base * zoom
+  const dw = img ? img.naturalWidth * k : S
+  const dh = img ? img.naturalHeight * k : S
+
+  const clamp = (o: Pt, z = zoom): Pt => {
+    if (!img) return o
+    const kk = base * z
+    const mx = Math.max(0, (img.naturalWidth * kk - S) / 2)
+    const my = Math.max(0, (img.naturalHeight * kk - S) / 2)
+    return { x: Math.min(mx, Math.max(-mx, o.x)), y: Math.min(my, Math.max(-my, o.y)) }
+  }
+
+  const snapshot = () => {
+    start.current = { pts: [...pointers.current.values()], zoom, off }
+  }
+  const down = (e: React.PointerEvent) => {
+    ;(e.target as Element).setPointerCapture(e.pointerId)
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    snapshot()
+  }
+  const up = (e: React.PointerEvent) => {
+    pointers.current.delete(e.pointerId)
+    snapshot()
+  }
+  const move = (e: React.PointerEvent) => {
+    if (!pointers.current.has(e.pointerId)) return
+    pointers.current.set(e.pointerId, { x: e.clientX, y: e.clientY })
+    const now = [...pointers.current.values()]
+    const st = start.current
+    if (now.length === 1 && st.pts.length === 1) {
+      setOff(clamp({ x: st.off.x + now[0].x - st.pts[0].x, y: st.off.y + now[0].y - st.pts[0].y }))
+    } else if (now.length >= 2 && st.pts.length >= 2) {
+      const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
+      const z = Math.min(4, Math.max(1, (st.zoom * d(now[0], now[1])) / d(st.pts[0], st.pts[1])))
+      setZoom(z)
+      setOff(clamp(st.off, z))
+    }
+  }
+  const onZoom = (z: number) => {
+    setZoom(z)
+    setOff((o) => clamp(o, z))
+  }
+
+  const confirm = () => {
+    if (!img) return
+    const out = 512
+    const c = document.createElement('canvas')
+    c.width = out
+    c.height = out
+    const sw = S / k
+    const sx = img.naturalWidth / 2 + (-S / 2 - off.x) / k
+    const sy = img.naturalHeight / 2 + (-S / 2 - off.y) / k
+    c.getContext('2d')!.drawImage(img, sx, sy, sw, sw, 0, 0, out, out)
+    c.toBlob((b) => b && onDone(b, c.toDataURL('image/jpeg', 0.8)), 'image/jpeg', 0.88)
+  }
+
+  return (
+    <motion.div className="cropper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+      <header className="cropper__head">
+        <button onClick={onCancel}>Cancelar</button>
+        <h3>Ajustar foto</h3>
+        <button className="cropper__ok" onClick={confirm} disabled={!img}>Usar</button>
+      </header>
+      <div className="cropper__stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
+        onWheel={(e) => onZoom(Math.min(4, Math.max(1, zoom - e.deltaY * 0.002)))}>
+        {img && (
+          <img src={img.src} alt="" draggable={false} style={{ width: dw, height: dh, transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))` }} />
+        )}
+        <div className="cropper__mask" style={{ width: S, height: S }} />
+      </div>
+      <div className="cropper__foot">
+        <span>−</span>
+        <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => onZoom(+e.target.value)} />
+        <span>+</span>
+      </div>
+      <p className="cropper__hint">Arraste para posicionar · use dois dedos ou a barra para dar zoom</p>
+    </motion.div>
+  )
+}

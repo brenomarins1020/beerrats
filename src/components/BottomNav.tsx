@@ -23,12 +23,7 @@ export function BottomNav() {
       {ITEMS.map(({ id, label, Icon }) =>
         id === 'arena' ? (
           <button key={id} className="nav__arena-slot" onClick={() => go(id)} aria-label="Arena">
-            <motion.span
-              className={`nav__arena ${tab === id ? 'is-active' : ''}`}
-              whileTap={{ scale: 0.86 }}
-              animate={tab === id ? { rotate: [0, -10, 10, 0] } : { rotate: 0 }}
-              transition={{ duration: 0.5 }}
-            >
+            <motion.span className={`nav__arena ${tab === id ? 'is-active' : ''}`} whileTap={{ scale: 0.86 }}>
               <Icon size={28} />
             </motion.span>
             <span className="nav__label">Arena</span>

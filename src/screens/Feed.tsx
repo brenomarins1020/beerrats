@@ -60,7 +60,7 @@ export function Feed() {
       <div className="feed">
         {posts.map((p, i) => <PostCard key={p.id} post={p} index={i} />)}
         {!loading && posts.length === 0 && (
-          <Empty title="O bar tá vazio" text="Seja o primeiro rato a postar um chopp. Toca no + aí embaixo 🍺" />
+          <Empty title="O bar tá vazio" text="Seja o primeiro a postar. Vai na Arena e toca no + 🍺" />
         )}
         <div ref={sentinel} />
         {loading && <Spinner />}

@@ -10,7 +10,7 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
   const mine = session?.user.id === post.author.id
 
   const del = async () => {
-    if (!session || !confirm('Apagar essa foto? Você perde o chopp dela e as geladas.')) return
+    if (!session || !confirm('Apagar essa foto? Você perde os pontos dela.')) return
     try {
       await api.deletePost(session.token, post.id)
       toast('Foto apagada', 'info')
@@ -18,7 +18,7 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
       onDeleted?.()
       onClose()
     } catch (e) {
-      toast((e as Error).message, 'quente')
+      toast((e as Error).message, 'gelada')
     }
   }
 
@@ -28,8 +28,8 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
         <img src={post.image_url} alt="" />
         <div className="viewer__meta">
           <div className="post__stats">
-            <span className="stat stat--gelada"><IconSnow size={16} /> {post.geladas} geladas</span>
             <span className="stat stat--quente"><IconFlame size={16} /> {post.quentes} quentes</span>
+            <span className="stat stat--gelada"><IconSnow size={16} /> {post.geladas} geladas</span>
             <span className="viewer__time">{timeAgo(post.created_at)}</span>
           </div>
           {post.caption && <p>{post.caption}</p>}

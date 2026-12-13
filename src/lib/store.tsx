@@ -20,6 +20,8 @@ type Store = {
   toasts: Toast[]
   toast: (text: string, tone?: Toast['tone']) => void
   logout: () => void
+  onboarding: boolean
+  setOnboarding: (v: boolean) => void
 }
 
 const Ctx = createContext<Store>(null!)
@@ -37,6 +39,12 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [refreshKey, setRefresh] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [onboarding, setOnboardingState] = useState(() => localStorage.getItem('br_onboarding') === '1')
+  const setOnboarding = useCallback((v: boolean) => {
+    setOnboardingState(v)
+    if (v) localStorage.setItem('br_onboarding', '1')
+    else localStorage.removeItem('br_onboarding')
+  }, [])
 
   const setSession = useCallback((s: Session | null) => {
     setSessionState(s)
@@ -62,9 +70,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const logout = useCallback(() => {
     if (session) api.signOut(session.token).catch(() => {})
     setSession(null)
+    setOnboarding(false)
     setTab('feed')
     setViewing(null)
-  }, [session, setSession])
+  }, [session, setSession, setOnboarding])
 
   // Revalida a sessão e atualiza os pontos quando o app abre
   useEffect(() => {
@@ -79,9 +88,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       session, setSession, updateUser, tab, setTab, refreshKey,
       bump: () => setRefresh((k) => k + 1),
-      viewing, openProfile: setViewing, toasts, toast, logout,
+      viewing, openProfile: setViewing, toasts, toast, logout, onboarding, setOnboarding,
     }),
-    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout],
+    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout, onboarding, setOnboarding],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

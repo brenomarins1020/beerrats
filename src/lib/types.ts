@@ -3,11 +3,12 @@ export type User = {
   username: string
   college: string
   avatar_url: string | null
+  cover: string
   created_at: string
   posts: number
-  geladas: number
   quentes: number
-  chopps: number
+  geladas: number
+  points: number
   rank: number
 }
 
@@ -19,11 +20,9 @@ export type Post = {
   caption: string | null
   created_at: string
   author: Author
-  geladas: number
   quentes: number
-  my_vote: 'gelada' | 'quente' | null
+  geladas: number
+  my_vote: 'quente' | 'gelada' | null
 }
-
-export type College = { college: string; chopps: number; members: number; posts: number }
 
 export type Session = { token: string; user: User }

@@ -1,0 +1,39 @@
+import { AnimatePresence, motion } from 'framer-motion'
+import { useRef } from 'react'
+import { IconCamera, IconImage } from './Icons'
+
+// Folha com só duas opções: Biblioteca de fotos e Tirar foto.
+export function PhotoSourceSheet({ open, onClose, onFile, selfie }: { open: boolean; onClose: () => void; onFile: (f: File) => void; selfie?: boolean }) {
+  const libRef = useRef<HTMLInputElement>(null)
+  const camRef = useRef<HTMLInputElement>(null)
+  const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]
+    e.target.value = ''
+    if (f) onFile(f)
+    onClose()
+  }
+  return (
+    <>
+      <input ref={libRef} type="file" accept="image/*" hidden onChange={handle} />
+      <input ref={camRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} hidden onChange={handle} />
+      <AnimatePresence>
+        {open && (
+          <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+              <span className="sheet__grip" />
+              <button className="sheet__opt" onClick={() => libRef.current?.click()}>
+                <span className="sheet__icon"><IconImage size={22} /></span>
+                Biblioteca de fotos
+              </button>
+              <button className="sheet__opt" onClick={() => camRef.current?.click()}>
+                <span className="sheet__icon"><IconCamera size={22} /></span>
+                Tirar foto
+              </button>
+              <button className="sheet__cancel" onClick={onClose}>Cancelar</button>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+    </>
+  )
+}
