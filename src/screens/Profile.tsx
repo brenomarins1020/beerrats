@@ -3,6 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
+import { canonicalCollege } from '../lib/colleges'
+import { FloatField } from '../components/FloatField'
 import type { Post, User } from '../lib/types'
 import { COVERS, coverBg, isPhotoCover } from '../lib/covers'
 import { compressImage } from '../lib/image'
@@ -11,11 +13,22 @@ import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
+import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost, bump } = useStore()
   const [postSheet, setPostSheet] = useState(false)
+  const [collegeOpen, setCollegeOpen] = useState(false)
+  const [collegeDraft, setCollegeDraft] = useState('')
+  const [collegeBusy, setCollegeBusy] = useState(false)
+  const saveCollege = async () => {
+    const c = canonicalCollege(collegeDraft)
+    if (c.length < 2) return toast('Coloca o nome da faculdade', 'gelada')
+    setCollegeBusy(true)
+    try { await save({ college: c }); bump(); setCollegeOpen(false); toast('Faculdade atualizada 🎓', 'quente') }
+    catch (e) { toast((e as Error).message, 'gelada') }
+    finally { setCollegeBusy(false) }
+  }
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Post | null>(null)
@@ -32,7 +45,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
     api.profile(session?.token ?? null, username).then((d) => { setData(d); setError('') }).catch((e) => setError((e as Error).message))
   }, [username, refreshKey, session?.token, visible])
 
-  const save = async (p: { avatar_url?: string; cover?: string }) => {
+  const save = async (p: { avatar_url?: string; cover?: string; college?: string }) => {
     if (!session) return
     const u = await api.updateProfile(session.token, p)
     updateUser(u)
@@ -114,7 +127,11 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
           <div className="profile__id">
             <h2>@{u.username}</h2>
-            {u.college && <p className="profile__college">🎓 {u.college}</p>}
+            {mine && !asOverlay ? (
+              <button className="profile__college profile__college--edit" onClick={() => { setCollegeDraft(u.college ?? ''); setCollegeOpen(true) }}>
+                🎓 {u.college || 'Adicionar faculdade'} <IconPencil size={13} />
+              </button>
+            ) : u.college && <p className="profile__college">🎓 {u.college}</p>}
             <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>
             {mine && !asOverlay && (
               <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
@@ -141,6 +158,22 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
       <AnimatePresence>{open && <PostViewer post={open} onClose={() => setOpen(null)} />}</AnimatePresence>
       <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
+      <AnimatePresence>
+        {collegeOpen && (
+          <motion.div className="sheet-backdrop" onClick={() => setCollegeOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+              <span className="sheet__grip" />
+              <h3 className="sheet__title">Sua faculdade</h3>
+              <form onSubmit={(e) => { e.preventDefault(); saveCollege() }}>
+                <FloatField label="Faculdade" value={collegeDraft} onChange={setCollegeDraft} maxLength={60} autoCapitalize="words" autoComplete="off" autoFocus />
+                <button type="submit" className="btn btn--primary btn--block" style={{ marginTop: 12 }} disabled={collegeBusy}>
+                  {collegeBusy ? <span className="dots"><i /><i /><i /></span> : 'Salvar'}
+                </button>
+              </form>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
       {mine && !asOverlay && <PhotoSourceSheet open={postSheet} onClose={() => setPostSheet(false)} onFile={setPostFile} />}
       <AnimatePresence>{raw && <AvatarCropper file={raw} onCancel={() => setRaw(null)} onDone={onCropped} />}</AnimatePresence>
       <AnimatePresence>

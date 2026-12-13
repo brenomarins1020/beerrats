@@ -1,4 +1,6 @@
 import { motion } from 'framer-motion'
+import { useEffect, useState } from 'react'
+import { Avatar } from './Avatar'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post } from '../lib/types'
@@ -6,8 +8,15 @@ import { timeAgo } from '../lib/time'
 import { IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
 
 export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: () => void; onDeleted?: () => void }) {
-  const { session, toast, bump, ask } = useStore()
+  const { session, toast, bump, ask, openProfile } = useStore()
   const mine = session?.user.id === post.author.id
+  type Voter = { username: string; avatar_url: string | null; ponto: boolean }
+  const [voters, setVoters] = useState<Voter[] | null>(null)
+  // Na minha foto, mostra quem deu no ponto e quem deu xoxa
+  useEffect(() => {
+    if (!mine || !session) return
+    api.postVotes(session.token, post.id).then((v) => setVoters(Array.isArray(v) ? v : [])).catch(() => setVoters([]))
+  }, [mine, session, post.id])
 
   const del = async () => {
     if (!session) return
@@ -25,7 +34,7 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
 
   return (
     <motion.div className="viewer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="viewer__inner" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div className={`viewer__inner ${mine ? "viewer__inner--mine" : ""}`} initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
         <img src={post.image_url} alt="" />
         <div className="viewer__meta">
           <div className="post__stats">
@@ -34,6 +43,31 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
             <span className="viewer__time">{timeAgo(post.created_at)}</span>
           </div>
           {post.caption && <p>{post.caption}</p>}
+          {mine && (
+            <div className="voters">
+              {voters === null ? <p className="voters__empty">Carregando votos…</p> : voters.length === 0 ? <p className="voters__empty">Ninguém votou ainda</p> : (
+                (['ponto', 'xoxa'] as const).map((k) => {
+                  const list = voters.filter((v) => v.ponto === (k === 'ponto'))
+                  if (!list.length) return null
+                  return (
+                    <div key={k} className="voters__group">
+                      <h4 className={k === 'ponto' ? 'txt-quente' : 'txt-gelada'}>
+                        {k === 'ponto' ? <IconThumbUp size={15} /> : <IconThumbDown size={15} />} {k === 'ponto' ? 'No ponto' : 'Xoxa'} · {list.length}
+                      </h4>
+                      <div className="voters__list">
+                        {list.map((v) => (
+                          <button key={v.username} className="voters__who" onClick={() => { onClose(); openProfile(v.username) }}>
+                            <Avatar url={v.avatar_url} name={v.username} size={26} />
+                            <span>@{v.username}</span>
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )
+                })
+              )}
+            </div>
+          )}
         </div>
         <div className="viewer__actions">
           {mine && <button className="icon-btn icon-btn--danger" onClick={del} aria-label="Apagar"><IconTrash size={20} /></button>}

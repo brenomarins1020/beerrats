@@ -275,7 +275,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ───── Viewer ───── */
 .viewer { position: absolute; inset: 0; z-index: 80; background: rgba(8, 5, 2, 0.95); display: grid; place-items: center; padding: 20px; }
-.viewer__inner { position: relative; width: 100%; border-radius: var(--radius); overflow: hidden; background: var(--card); }
+.viewer__inner { position: relative; width: 100%; max-height: 100%; overflow-y: auto; border-radius: var(--radius); background: var(--card); }
 .viewer__inner > img { width: 100%; max-height: 62vh; object-fit: contain; background: #000; }
 .viewer__meta { padding: 14px 16px 16px; }
 .viewer__meta p { margin: 10px 0 0; line-height: 1.45; }
@@ -470,3 +470,11 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .inbox__body p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
 .reload-btn { flex: none; width: 36px; height: 36px; border-radius: 50%; display: grid; place-items: center; color: var(--text); background: rgba(255, 255, 255, 0.08); border: 1px solid var(--line); }
 .reload-btn:disabled { color: var(--amber); }
+.voters { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); display: flex; flex-direction: column; gap: 10px; }
+.voters__empty { margin: 0 !important; color: var(--muted); font-size: 13.5px; }
+.voters__group h4 { display: flex; align-items: center; gap: 5px; margin: 0 0 6px; font-size: 13.5px; font-weight: 800; }
+.voters__list { display: flex; flex-wrap: wrap; gap: 6px; }
+.voters__who { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 3px; border-radius: 999px; background: rgba(255, 255, 255, 0.06); font-size: 13px; font-weight: 600; color: var(--text); }
+.profile__college--edit { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; background: none; border: 0; color: var(--wood); font-size: 14px; }
+.profile__college--edit svg { color: var(--muted); }
+.viewer__inner--mine > img { max-height: 44vh; }

@@ -58,6 +58,11 @@ export const IconChat = ({ size, ...p }: P) => (
     <path d="M21 12a8 8 0 0 1-11.6 7.1L4 20.5l1.4-4.6A8 8 0 1 1 21 12z" />
   </svg>
 )
+export const IconPencil = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" />
+  </svg>
+)
 export const IconCamera = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}>
     <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />

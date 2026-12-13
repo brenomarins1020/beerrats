@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   empty_comment: 'Escreve alguma coisa aí',
   own_comment: 'Não dá pra comentar em você mesmo',
   slow_down: 'Calma aí, muitos comentários seguidos',
+  not_owner: 'Só o dono da foto pode ver os votos',
   window_used: 'Você já postou nesse horário. Espera o próximo!',
 }
 
@@ -53,6 +54,7 @@ export const api = {
   createPost: (token: string, image_url: string, caption: string) =>
     rpc<Post>('br_create_post', { p_token: token, p_image_url: image_url, p_caption: caption }),
   postStatus: (token: string) => rpc<{ can_post: boolean; window: string; next_at: string }>('br_post_status', { p_token: token }),
+  postVotes: (token: string, id: string) => rpc<{ username: string; avatar_url: string | null; ponto: boolean; created_at: string }[]>('br_post_votes', { p_token: token, p_post_id: id }),
   deletePost: (token: string, id: string) => rpc<void>('br_delete_post', { p_token: token, p_post_id: id }),
   feed: (token: string | null, mode: 'recent' | 'hot', limit = 12, offset = 0) =>
     rpc<Post[]>('br_feed', { p_token: token, p_mode: mode, p_limit: limit, p_offset: offset }),
