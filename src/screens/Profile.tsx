@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
+import { fmtPts } from '../lib/points'
 import type { Post, User } from '../lib/types'
 import { COVERS, coverBg, isPhotoCover } from '../lib/covers'
 import { compressImage } from '../lib/image'
@@ -13,7 +14,7 @@ import { AvatarCropper } from '../components/AvatarCropper'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost } = useStore()
   const [postSheet, setPostSheet] = useState(false)
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
@@ -114,9 +115,9 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
           <div className="profile__id">
             <h2>@{u.username}</h2>
             {u.college && <p className="profile__college">🎓 {u.college}</p>}
-            <span className="profile__rank">🏆 {u.rank}º no ranking · {u.points} pts</span>
+            <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>
             {mine && !asOverlay && (
-              <motion.button className="profile__post" onClick={() => setPostSheet(true)} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
+              <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
                 <IconPlus size={28} />
               </motion.button>
             )}

@@ -18,6 +18,7 @@ const MESSAGES: Record<string, string> = {
   empty_comment: 'Escreve alguma coisa aí',
   own_comment: 'Não dá pra comentar em você mesmo',
   slow_down: 'Calma aí, muitos comentários seguidos',
+  window_used: 'Você já postou nesse horário. Espera o próximo!',
 }
 
 export class ApiError extends Error {
@@ -51,6 +52,7 @@ export const api = {
     rpc<User>('br_update_profile', { p_token: token, p_avatar_url: p.avatar_url ?? null, p_college: p.college ?? null, p_cover: p.cover ?? null }),
   createPost: (token: string, image_url: string, caption: string) =>
     rpc<Post>('br_create_post', { p_token: token, p_image_url: image_url, p_caption: caption }),
+  postStatus: (token: string) => rpc<{ can_post: boolean; window: string; next_at: string }>('br_post_status', { p_token: token }),
   deletePost: (token: string, id: string) => rpc<void>('br_delete_post', { p_token: token, p_post_id: id }),
   feed: (token: string | null, mode: 'recent' | 'hot', limit = 12, offset = 0) =>
     rpc<Post[]>('br_feed', { p_token: token, p_mode: mode, p_limit: limit, p_offset: offset }),

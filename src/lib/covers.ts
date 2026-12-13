@@ -1,5 +1,6 @@
 // Fundos que o usuário escolhe para o topo do perfil
 export const COVERS: Record<string, string> = {
+  rat: 'center 40% / cover no-repeat url("/rat-hero.jpg")',
   amber: 'linear-gradient(135deg, #f7c24f 0%, #d9801a 55%, #7a3e0c 100%)',
   fire: 'linear-gradient(135deg, #ffb347 0%, #ff5e3a 50%, #b3121f 100%)',
   neon: 'linear-gradient(135deg, #ff5fd2 0%, #8a2be2 55%, #2b1066 100%)',

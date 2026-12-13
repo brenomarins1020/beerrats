@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from './api'
+import { fmtHour } from './points'
 import type { Comment, Session, User } from './types'
 
 export type Tab = 'ranking' | 'arena' | 'profile'
@@ -34,6 +35,7 @@ type Store = {
   setArenaCount: (fn: (n: number) => number) => void
   refreshArenaCount: () => void
   comments: Comment[]
+  canPost: () => Promise<boolean>
   dismissComment: (id: string) => void
   refreshComments: () => void
 }
@@ -112,6 +114,16 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   }, [token])
 
   const [comments, setComments] = useState<Comment[]>([])
+  // 3 fotos por dia (manhã 6h–12h, tarde 12h–21h, noite 21h–6h): avisa antes de abrir a câmera
+  const canPost = useCallback(async () => {
+    if (!token) return false
+    try {
+      const st = await api.postStatus(token)
+      if (st.can_post) return true
+      toast(`Você já postou na ${st.window}. Próxima foto liberada às ${fmtHour(st.next_at)} 🍺`, 'info')
+      return false
+    } catch { return true } // se a checagem falhar, o servidor ainda barra na hora de postar
+  }, [token, toast])
   const refreshComments = useCallback(() => {
     if (!token) { setComments([]); return }
     api.myComments(token).then((c) => setComments(Array.isArray(c) ? c : [])).catch(() => {})
@@ -138,10 +150,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bump: () => setRefresh((k) => k + 1),
       viewing, openProfile: setViewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
       postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount,
-      comments, dismissComment, refreshComments,
+      comments, dismissComment, refreshComments, canPost,
     }),
     [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
-      postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount, comments, dismissComment, refreshComments],
+      postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount, comments, dismissComment, refreshComments, canPost],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

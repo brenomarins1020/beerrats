@@ -9,7 +9,7 @@ const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser }
 
 // Barra de baixo: dá pra tocar ou arrastar o dedo — o quadrado amarelo acompanha.
 export function BottomNav() {
-  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, comments } = useStore()
+  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, comments, canPost } = useStore()
   const ref = useRef<HTMLElement>(null)
   const [w, setW] = useState(0)
   const [hover, setHover] = useState<number | null>(null)
@@ -68,7 +68,7 @@ export function BottomNav() {
     buzz(8)
     openProfile(null)
     // Toque no botão Arena quando já está na Arena = postar foto
-    if (!d.moved && next === 'arena' && tab === 'arena') setPostMenu(!postMenu)
+    if (!d.moved && next === 'arena' && tab === 'arena') { if (postMenu) setPostMenu(false); else canPost().then((ok) => ok && setPostMenu(true)) }
     else { setPostMenu(false); setTab(next) }
     animate(pillX, posOf(TABS.indexOf(next)), { duration: 0.14, ease: 'easeOut' })
   }

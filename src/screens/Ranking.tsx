@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, sb } from '../lib/api'
 import { useStore } from '../lib/store'
+import { fmtPts } from '../lib/points'
 import type { Comment, User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
@@ -205,7 +206,7 @@ function Pts({ n, suffix = '', className }: { n: number; suffix?: string; classN
   return (
     <motion.span key={n} className={className} style={{ display: 'inline-block' }}
       initial={changed ? { scale: 1.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.5, ease: 'easeOut' }}>
-      {n}{suffix}
+      {fmtPts(n)}{suffix}
     </motion.span>
   )
 }

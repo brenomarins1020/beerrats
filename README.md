@@ -5,9 +5,11 @@ A rede social de quem bebe. Poste foto da sua bebida, vote **quente** ou **gelad
 ## Pontos
 | Ação | Pontos |
 |---|---|
-| 📸 Postar uma foto | **+1** |
-| 👍 Receber **no ponto** na Arena | **+2** |
-| 👎 Receber **xoxa** na Arena | **−1** |
+| 📸 Postar uma foto | vale **1** |
+| 👍 Cada **no ponto** que a foto recebe | multiplica a foto por **1,1** |
+| 👎 **Xoxa** | não muda nada |
+
+Ex.: foto com 2 no ponto = 1 × 1,1 × 1,1 = **1,21**. Dá pra postar **3 fotos por dia**, uma em cada horário (Brasília): manhã 6h–12h, tarde 12h–21h, noite 21h–6h.
 
 Apagar uma foto apaga também os pontos dela (a foto e os votos que ela recebeu).
 
