@@ -49,7 +49,7 @@ export function Auth() {
     <div className="auth">
       <div className="auth__glow" />
       {Array.from({ length: 8 }).map((_, i) => (
-        <span key={i} className="auth__bubble" style={{ left: `${(i * 29 + 7) % 100}%`, width: 4 + (i % 4) * 3, height: 4 + (i % 4) * 3, animationDelay: `-${(i * 4.3) % 26}s`, animationDuration: `${22 + (i % 4) * 4}s` }} />
+        <span key={i} className="auth__bubble" style={{ left: `${(i * 29 + 7) % 100}%`, width: 4 + (i % 4) * 3, height: 4 + (i % 4) * 3, animationDelay: `-${(i * 11) % 80}s`, animationDuration: `${70 + (i % 4) * 8}s` }} />
       ))}
 
       <div className="auth__inner">
