@@ -29,7 +29,7 @@ async function saveLogin(id: string, password: string) {
 export function Auth() {
   const { setSession, setOnboarding } = useStore()
   // Se já entrou neste aparelho antes, abre direto no "Entrar" com o usuário preenchido
-  const lastUser = localStorage.getItem('br_last_user') ?? ''
+  const lastUser = localStorage.getItem('br_last_user2') ?? ''
   const [mode, setMode] = useState<'login' | 'signup'>(lastUser ? 'login' : 'signup')
   const [username, setUsername] = useState(lastUser)
   const [password, setPassword] = useState('')
@@ -48,13 +48,15 @@ export function Auth() {
     if (loading) return
     setError('')
     if (username.length < 3) return setError('Usuário precisa ter pelo menos 3 caracteres')
-    if (mode === 'signup' && password !== confirm) return setError('As senhas não batem')
+    if (mode === 'signup' && password.trim() !== confirm.trim()) return setError('As senhas não batem')
     setLoading(true)
     try {
-      const s = mode === 'signup' ? await api.signUp(username, password) : await api.signIn(username, password)
-      localStorage.setItem('br_last_user', s.user.username)
-      await saveLogin(s.user.username, password)
-      if (mode === 'signup') setOnboarding(true)
+      // Espaço sobrando no começo/fim da senha (comum com teclado/autopreencher) não conta
+      const pass = password.trim()
+      const s = mode === 'signup' ? await api.signUp(username, pass) : await api.signIn(username, pass)
+      localStorage.setItem('br_last_user2', s.user.username)
+      await saveLogin(s.user.username, pass)
+      setOnboarding(mode === 'signup')
       setSession(s)
     } catch (err) {
       setError((err as Error).message)
