@@ -6,11 +6,12 @@ import { timeAgo } from '../lib/time'
 import { IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
 
 export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: () => void; onDeleted?: () => void }) {
-  const { session, toast, bump } = useStore()
+  const { session, toast, bump, ask } = useStore()
   const mine = session?.user.id === post.author.id
 
   const del = async () => {
-    if (!session || !confirm('Apagar essa foto? Você perde os pontos dela.')) return
+    if (!session) return
+    if (!(await ask({ title: 'Excluir essa foto?', text: 'Você perde os pontos dela.', ok: 'Excluir', danger: true }))) return
     try {
       await api.deletePost(session.token, post.id)
       toast('Foto apagada', 'info')

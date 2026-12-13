@@ -2,6 +2,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { type ReactNode } from 'react'
 import { useStore, type Tab } from './lib/store'
 import { Toasts } from './components/Toasts'
+import { ConfirmDialog } from './components/ConfirmDialog'
 import { BottomNav } from './components/BottomNav'
 import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
@@ -16,6 +17,7 @@ export function App() {
   return (
     <div className="app">
       <Toasts />
+      <ConfirmDialog />
       {!session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
     </div>
   )

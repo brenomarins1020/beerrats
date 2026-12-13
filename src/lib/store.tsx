@@ -7,6 +7,8 @@ export const TABS: Tab[] = ['ranking', 'arena', 'profile']
 
 type Toast = { id: number; text: string; tone?: 'gelada' | 'quente' | 'info' }
 
+export type Ask = { title: string; text?: string; ok: string; cancel?: string; danger?: boolean }
+
 type Store = {
   session: Session | null
   setSession: (s: Session | null) => void
@@ -18,6 +20,8 @@ type Store = {
   viewing: string | null
   openProfile: (username: string | null) => void
   toasts: Toast[]
+  ask: (q: Ask) => Promise<boolean>
+  asking: (Ask & { resolve: (ok: boolean) => void }) | null
   toast: (text: string, tone?: Toast['tone']) => void
   logout: () => void
   onboarding: boolean
@@ -50,6 +54,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [refreshKey, setRefresh] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
   const [toasts, setToasts] = useState<Toast[]>([])
+  const [asking, setAsking] = useState<(Ask & { resolve: (ok: boolean) => void }) | null>(null)
+  // Pergunta do próprio app (no lugar do confirm() do navegador)
+  const ask = useCallback((q: Ask) => new Promise<boolean>((res) => setAsking({ ...q, resolve: (ok) => { setAsking(null); res(ok) } })), [])
   const [onboarding, setOnboardingState] = useState(() => localStorage.getItem('br_onboarding') === '1')
   const setOnboarding = useCallback((v: boolean) => {
     setOnboardingState(v)
@@ -115,10 +122,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     () => ({
       session, setSession, updateUser, tab, setTab, refreshKey,
       bump: () => setRefresh((k) => k + 1),
-      viewing, openProfile: setViewing, toasts, toast, logout, onboarding, setOnboarding,
+      viewing, openProfile: setViewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
       postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount,
     }),
-    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout, onboarding, setOnboarding,
+    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
       postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>

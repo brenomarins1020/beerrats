@@ -13,7 +13,7 @@ import { AvatarCropper } from '../components/AvatarCropper'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask } = useStore()
   const [postSheet, setPostSheet] = useState(false)
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
@@ -78,7 +78,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
         {mine && !asOverlay && (
           <div className="profile__tools">
             <button className="icon-btn icon-btn--glass" onClick={() => setCoverPicker(true)} aria-label="Trocar fundo"><IconImage size={19} /></button>
-            <button className="icon-btn icon-btn--glass" onClick={() => confirm('Sair da conta?') && logout()} aria-label="Sair"><IconLogout size={19} /></button>
+            <button className="icon-btn icon-btn--glass" onClick={async () => { if (await ask({ title: 'Sair da conta?', ok: 'Sair', danger: true })) logout() }} aria-label="Sair"><IconLogout size={19} /></button>
           </div>
         )}
       </div>
