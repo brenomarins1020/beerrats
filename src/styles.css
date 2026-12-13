@@ -478,3 +478,40 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .profile__college--edit { display: inline-flex; align-items: center; gap: 5px; padding: 2px 0; background: none; border: 0; color: var(--wood); font-size: 14px; }
 .profile__college--edit svg { color: var(--muted); }
 .viewer__inner--mine > img { max-height: 44vh; }
+
+/* ───── Timer de postar (Arena) ───── */
+.ptimer { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; padding: 8px 10px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); text-align: left; color: var(--text); width: 100%; }
+.ptimer--ghost { height: 62px; }
+.ptimer--open { border-color: rgba(47, 196, 126, 0.45); }
+.ptimer__slots { display: flex; gap: 5px; }
+.ptimer__slot { flex: 1; text-align: center; padding: 3px 0; border-radius: 9px; font-size: 12px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, 0.04); white-space: nowrap; }
+.ptimer__slot.is-open { background: rgba(47, 196, 126, 0.18); color: var(--quente); }
+.ptimer__slot.is-used { background: rgba(242, 179, 61, 0.15); color: var(--amber); }
+.ptimer__text { margin: 0; font-size: 13px; font-weight: 600; text-align: center; }
+.ptimer__text b { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 800; }
+.ptimer--open .ptimer__text b { color: var(--quente); }
+.arena__stack { margin-top: 10px; }
+
+/* ───── Comentários nas fotos ───── */
+.card__info { right: 70px; }
+.card__chat { position: absolute; right: 14px; bottom: 16px; width: 46px; height: 46px; border-radius: 50%; display: grid; place-items: center; color: #fff; background: rgba(0, 0, 0, 0.5); border: 1px solid rgba(255, 255, 255, 0.18); z-index: 3; }
+.sheet--comments { max-height: 78%; }
+.sheet--comments .pcomments { min-height: 0; flex: 1; }
+.sheet--comments .pcomments__list { max-height: 46vh; }
+.pcomments { display: flex; flex-direction: column; gap: 10px; }
+.pcomments__title { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13.5px; font-weight: 800; }
+.pcomments__list { display: flex; flex-direction: column; gap: 10px; overflow-y: auto; }
+.pcomments__empty { margin: 0 !important; color: var(--muted); font-size: 13.5px; }
+.pcomment { display: flex; align-items: flex-start; gap: 9px; }
+.pcomment__av { flex: none; }
+.pcomment__body { flex: 1; min-width: 0; }
+.pcomment__body span { font-size: 12.5px; }
+.pcomment__body b { font-weight: 800; }
+.pcomment__body i { font-style: normal; color: var(--muted); margin-left: 4px; }
+.pcomment__body p { margin: 2px 0 0 !important; font-size: 14px; line-height: 1.4; word-break: break-word; }
+.pcomment__del { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; color: var(--muted); }
+.pcomments__form { display: flex; gap: 8px; }
+.pcomments__form input { flex: 1; min-width: 0; height: 44px; padding: 0 14px; border-radius: 22px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--text); font-size: 16px; outline: none; }
+.pcomments__form input:focus { border-color: var(--amber); }
+.pcomments__send { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: #2a1606; }
+.pcomments__send:disabled { opacity: 0.4; }

@@ -7,7 +7,9 @@ import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
-import { IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
+import { PostComments } from '../components/PostComments'
+import { PostTimer } from '../components/PostTimer'
+import { IconChat, IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
 
 // 'ponto' = voto bom (+2 pontos pro dono) | 'xoxa' = voto ruim (0)
 type Dir = 'ponto' | 'xoxa'
@@ -30,6 +32,7 @@ export function Arena() {
   const [queue, setQueue] = useState<Post[] | null>(null)
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
+  const [chat, setChat] = useState<Post | null>(null)
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
 
@@ -114,6 +117,8 @@ export function Arena() {
         </motion.button>
       </header>
 
+      <PostTimer />
+
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
         {queue === null ? (
@@ -123,7 +128,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} onChat={() => { buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -139,11 +144,23 @@ export function Arena() {
           <span>No ponto</span>
         </motion.button>
       </div>
+
+      <AnimatePresence>
+        {chat && (
+          <motion.div className="sheet-backdrop" onClick={() => setChat(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="sheet sheet--comments" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+              <span className="sheet__grip" />
+              <h3 className="sheet__title">Comentários · foto de @{chat.author.username}</h3>
+              <PostComments postId={chat.id} ownerId={chat.author.id} onLeave={() => setChat(null)} />
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </div>
   )
 }
 
-function SwipeCard({ post, depth, onVote }: { post: Post; depth: number; onVote: (d: Dir) => void }) {
+function SwipeCard({ post, depth, onVote, onChat }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void }) {
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-220, 220], [-14, 14])
   const pontoOpacity = useTransform(x, [20, 110], [0, 1])
@@ -183,6 +200,9 @@ function SwipeCard({ post, depth, onVote }: { post: Post; depth: number; onVote:
         <>
           <motion.div className="stamp stamp--ponto" style={{ opacity: pontoOpacity }}>NO PONTO</motion.div>
           <motion.div className="stamp stamp--xoxa" style={{ opacity: xoxaOpacity }}>XOXA</motion.div>
+          <button className="card__chat" aria-label="Comentar" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onChat}>
+            <IconChat size={22} />
+          </button>
         </>
       )}
       <div className="card__info">

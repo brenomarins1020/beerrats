@@ -1,6 +1,7 @@
 import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { Avatar } from './Avatar'
+import { PostComments } from './PostComments'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post } from '../lib/types'
@@ -34,7 +35,7 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
 
   return (
     <motion.div className="viewer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className={`viewer__inner ${mine ? "viewer__inner--mine" : ""}`} initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div className="viewer__inner viewer__inner--mine" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
         <img src={post.image_url} alt="" />
         <div className="viewer__meta">
           <div className="post__stats">
@@ -68,6 +69,8 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
               )}
             </div>
           )}
+          <h4 className="pcomments__title">Comentários</h4>
+          <PostComments postId={post.id} ownerId={post.author.id} onLeave={onClose} />
         </div>
         <div className="viewer__actions">
           {mine && <button className="icon-btn icon-btn--danger" onClick={del} aria-label="Apagar"><IconTrash size={20} /></button>}

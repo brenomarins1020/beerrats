@@ -28,3 +28,5 @@ export type Post = {
 export type Session = { token: string; user: User }
 
 export type Comment = { id: string; body: string; created_at: string; author: Pick<User, 'id' | 'username' | 'avatar_url'> }
+
+export type PostComment = Comment

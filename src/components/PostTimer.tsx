@@ -1,0 +1,69 @@
+import { useCallback, useEffect, useState } from 'react'
+import { api } from '../lib/api'
+import { useStore } from '../lib/store'
+import { buzz } from '../lib/haptics'
+
+// Horários de postar (Brasília) e contagem regressiva pro próximo
+const SLOTS = [
+  { label: 'manhã', icon: '☀️', at: '6h' },
+  { label: 'tarde', icon: '🌤️', at: '12h' },
+  { label: 'happy hour', icon: '🍻', at: '17h' },
+  { label: 'noite', icon: '🌙', at: '21h' },
+]
+
+type Status = { can_post: boolean; window: string; next_at: string }
+
+const clock = (ms: number) => {
+  const t = Math.max(0, Math.floor(ms / 1000))
+  const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60
+  const p = (n: number) => String(n).padStart(2, '0')
+  return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`
+}
+
+export function PostTimer() {
+  const { session, refreshKey, tab, setPostMenu, canPost } = useStore()
+  const [st, setSt] = useState<Status | null>(null)
+  const [now, setNow] = useState(() => Date.now())
+
+  const load = useCallback(() => {
+    if (!session) return
+    api.postStatus(session.token).then((s) => s && setSt(s)).catch(() => {})
+  }, [session])
+
+  useEffect(() => { load() }, [load, refreshKey])
+  useEffect(() => { if (tab === 'arena') load() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    const onVis = () => { if (document.visibilityState === 'visible') { setNow(Date.now()); load() } }
+    document.addEventListener('visibilitychange', onVis)
+    const i = setInterval(() => setNow(Date.now()), 1000)
+    return () => { clearInterval(i); document.removeEventListener('visibilitychange', onVis) }
+  }, [load])
+
+  const left = st ? new Date(st.next_at).getTime() - now : 0
+  // Virou o horário: busca o status novo
+  useEffect(() => { if (st && left <= 0) { const t = setTimeout(load, 1200); return () => clearTimeout(t) } }, [st && left <= 0]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  if (!st) return <div className="ptimer ptimer--ghost" />
+  const open = st.can_post
+  const tap = () => { if (!open) return; buzz(8); canPost().then((ok) => ok && setPostMenu(true)) }
+
+  return (
+    <button className={`ptimer ${open ? 'ptimer--open' : ''}`} onClick={tap}>
+      <div className="ptimer__slots">
+        {SLOTS.map((s) => {
+          const cur = s.label === st.window
+          return (
+            <span key={s.label} className={`ptimer__slot ${cur ? (open ? 'is-open' : 'is-used') : ''}`}>
+              {s.icon} {s.at}{cur && !open ? ' ✓' : ''}
+            </span>
+          )
+        })}
+      </div>
+      <p className="ptimer__text">
+        {open
+          ? <>Pode postar agora! 📸 Acaba em <b>{clock(left)}</b></>
+          : <>Próxima foto liberada em <b>{clock(left)}</b></>}
+      </p>
+    </button>
+  )
+}

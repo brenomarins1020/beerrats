@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
-import type { Comment, Post, Session, User } from './types'
+import type { Comment, Post, PostComment, Session, User } from './types'
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -19,6 +19,7 @@ const MESSAGES: Record<string, string> = {
   own_comment: 'Não dá pra comentar em você mesmo',
   slow_down: 'Calma aí, muitos comentários seguidos',
   not_owner: 'Só o dono da foto pode ver os votos',
+  post_not_found: 'Essa foto não existe mais',
   window_used: 'Você já postou nesse horário. Espera o próximo!',
 }
 
@@ -55,6 +56,9 @@ export const api = {
     rpc<Post>('br_create_post', { p_token: token, p_image_url: image_url, p_caption: caption }),
   postStatus: (token: string) => rpc<{ can_post: boolean; window: string; next_at: string }>('br_post_status', { p_token: token }),
   postVotes: (token: string, id: string) => rpc<{ username: string; avatar_url: string | null; ponto: boolean; created_at: string }[]>('br_post_votes', { p_token: token, p_post_id: id }),
+  postComments: (token: string, id: string) => rpc<PostComment[]>('br_post_comments', { p_token: token, p_post_id: id }),
+  addPostComment: (token: string, id: string, body: string) => rpc<PostComment>('br_add_post_comment', { p_token: token, p_post_id: id, p_body: body }),
+  deletePostComment: (token: string, id: string) => rpc<void>('br_delete_post_comment', { p_token: token, p_id: id }),
   deletePost: (token: string, id: string) => rpc<void>('br_delete_post', { p_token: token, p_post_id: id }),
   feed: (token: string | null, mode: 'recent' | 'hot', limit = 12, offset = 0) =>
     rpc<Post[]>('br_feed', { p_token: token, p_mode: mode, p_limit: limit, p_offset: offset }),
