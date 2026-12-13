@@ -9,22 +9,15 @@ import { IconCamera, IconImage, IconX } from './Icons'
 
 const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar 🎉', 'Rato de bar 🐀', 'Bem gelada 🧊']
 
-// Menu de postar: abre ao tocar no botão Arena (estando na Arena). A dica aparece em cima dele.
+// Menu de postar: abre ao tocar no botão Arena (estando na Arena).
 export function PublishFab() {
   const { tab, viewing, postMenu: open, setPostMenu: setOpen } = useStore()
   const onArena = tab === 'arena' && !viewing
-  const [hint, setHint] = useState(false)
   const [file, setFile] = useState<File | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
 
-  useEffect(() => {
-    if (!onArena) { setOpen(false); setHint(false); return }
-    setHint(true)
-    const t = setTimeout(() => setHint(false), 5000)
-    return () => clearTimeout(t)
-  }, [onArena]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (open) setHint(false) }, [open])
+  useEffect(() => { if (!onArena) setOpen(false) }, [onArena]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (kind: 'cam' | 'gal') => {
     buzz(10)
@@ -43,32 +36,26 @@ export function PublishFab() {
       <input ref={galRef} className="pick-gal" type="file" accept="image/*" hidden onChange={onFile} />
 
       <AnimatePresence>
-        {open && <motion.div className="fab-backdrop" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />}
+        {open && <div className="fab-backdrop" onClick={() => setOpen(false)} />}
       </AnimatePresence>
 
       <div className="fab-zone">
         <AnimatePresence>
           {open && (
-            <motion.div key="menu" className="fab-menu" initial="hidden" animate="show" exit="hidden"
-              variants={{ show: { transition: { staggerChildren: 0.06, staggerDirection: -1 } }, hidden: { transition: { staggerChildren: 0.04 } } }}>
+            <motion.div key="menu" className="fab-menu" initial="hidden" animate="show" exit={{ opacity: 0, transition: { duration: 0 } }}
+              variants={{ show: {}, hidden: {} }}>
               {[
                 { k: 'cam' as const, label: 'Tirar foto', Icon: IconCamera },
                 { k: 'gal' as const, label: 'Biblioteca de fotos', Icon: IconImage },
               ].map(({ k, label, Icon }) => (
                 <motion.button key={k} className="fab-option" onClick={() => pick(k)}
-                  variants={{ hidden: { opacity: 0, y: 16, scale: 0.8 }, show: { opacity: 1, y: 0, scale: 1 } }}
-                  transition={{ type: 'spring', stiffness: 500, damping: 30 }} whileTap={{ scale: 0.94 }}>
+                  variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
+                  transition={{ duration: 0.16, ease: 'easeOut' }} whileTap={{ scale: 0.94 }}>
                   <span className="fab-option__icon"><Icon size={20} /></span>
                   {label}
                 </motion.button>
               ))}
             </motion.div>
-          )}
-          {hint && !open && (
-            <motion.button key="hint" className="fab-hint" onClick={() => setOpen(true)}
-              initial={{ opacity: 0, y: 6 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0, y: 6 }} transition={{ duration: 0.3 }}>
-              Clique aqui e tire foto da sua cerveja 🍺
-            </motion.button>
           )}
         </AnimatePresence>
       </div>

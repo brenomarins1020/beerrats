@@ -4,10 +4,18 @@ import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { FloatField } from '../components/FloatField'
 
-const LINES = ['Faça login.', 'Poste que você tá bebendo.', 'Veja quem bebe mais.']
+const LINES = ['Poste o que você está bebendo.', 'Veja quem bebe mais.', 'É só isso.']
 
 // Só minúsculas, números, _ e . — maiúscula vira minúscula na hora
 const cleanUser = (v: string) => v.toLowerCase().replace(/[^a-z0-9_.]/g, '').slice(0, 20)
+
+// Emojis parados no fundo, só balançando bem devagar
+const FLOATERS = [
+  { e: '🍺', x: '8%', y: '9%', s: 30 }, { e: '🏆', x: '80%', y: '7%', s: 26 },
+  { e: '📸', x: '86%', y: '38%', s: 24 }, { e: '🍻', x: '4%', y: '44%', s: 26 },
+  { e: '🏆', x: '12%', y: '80%', s: 22 }, { e: '🍺', x: '82%', y: '84%', s: 28 },
+  { e: '📸', x: '46%', y: '4%', s: 20 },
+]
 
 export function Auth() {
   const { setSession, setOnboarding } = useStore()
@@ -48,8 +56,8 @@ export function Auth() {
   return (
     <div className="auth">
       <div className="auth__glow" />
-      {Array.from({ length: 8 }).map((_, i) => (
-        <span key={i} className="auth__bubble" style={{ left: `${(i * 29 + 7) % 100}%`, width: 4 + (i % 4) * 3, height: 4 + (i % 4) * 3, animationDelay: `-${(i * 11) % 80}s`, animationDuration: `${70 + (i % 4) * 8}s` }} />
+      {FLOATERS.map((f, i) => (
+        <span key={i} className="auth__float" style={{ left: f.x, top: f.y, fontSize: f.s, animationDelay: `-${i * 1.7}s`, animationDuration: `${9 + (i % 3) * 2}s` }}>{f.e}</span>
       ))}
 
       <div className="auth__inner">
@@ -59,7 +67,7 @@ export function Auth() {
           <ul className="auth__lines">
             {LINES.map((l, i) => (
               <motion.li key={l} initial={{ opacity: 0, x: -12 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: 0.15 + i * 0.12, duration: 0.45 }}>
-                <span>{['🍺', '📸', '🏆'][i]}</span> {l}
+                <span>{['📸', '🏆', '🍺'][i]}</span> {l}
               </motion.li>
             ))}
           </ul>

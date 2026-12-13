@@ -31,7 +31,7 @@ export function BottomNav() {
 
   useEffect(() => {
     if (!w || drag.current) return
-    animate(pillX, posOf(TABS.indexOf(tab)), { type: 'spring', stiffness: 520, damping: 38 })
+    animate(pillX, posOf(TABS.indexOf(tab)), { duration: 0.14, ease: 'easeOut' })
   }, [tab, w]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const idxAt = (clientX: number) => {
@@ -70,12 +70,12 @@ export function BottomNav() {
     // Toque no botão Arena quando já está na Arena = postar foto
     if (!d.moved && next === 'arena' && tab === 'arena') setPostMenu(!postMenu)
     else { setPostMenu(false); setTab(next) }
-    animate(pillX, posOf(TABS.indexOf(next)), { type: 'spring', stiffness: 520, damping: 38 })
+    animate(pillX, posOf(TABS.indexOf(next)), { duration: 0.14, ease: 'easeOut' })
   }
   const onCancel = () => {
     drag.current = null
     setHover(null)
-    animate(pillX, posOf(TABS.indexOf(tab)), { type: 'spring', stiffness: 520, damping: 38 })
+    animate(pillX, posOf(TABS.indexOf(tab)), { duration: 0.14, ease: 'easeOut' })
   }
 
   const lit = hover ?? TABS.indexOf(tab)
@@ -92,9 +92,7 @@ export function BottomNav() {
               <AnimatePresence>
                 {id === 'arena' && arenaCount > 0 && (
                   <motion.span key="badge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
-                    <motion.span key={arenaCount} initial={{ y: -6, opacity: 0 }} animate={{ y: 0, opacity: 1 }}>
-                      +{arenaCount > 99 ? 99 : arenaCount}
-                    </motion.span>
+                    +{arenaCount > 99 ? 99 : arenaCount}
                   </motion.span>
                 )}
               </AnimatePresence>

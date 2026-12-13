@@ -1,9 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState, type ReactNode } from 'react'
+import { type ReactNode } from 'react'
 import { useStore, type Tab } from './lib/store'
 import { Toasts } from './components/Toasts'
 import { BottomNav } from './components/BottomNav'
 import { PublishFab } from './components/Publish'
+import { Tour } from './components/Tour'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
@@ -20,17 +21,13 @@ export function App() {
   )
 }
 
-// As abas ficam montadas depois da primeira visita: trocar de aba não recarrega nem pisca.
+// As 3 abas ficam montadas o tempo todo (já carregam em segundo plano): trocar de aba é instantâneo.
 function Main() {
   const { session, tab, viewing } = useStore()
-  const [visited, setVisited] = useState<Set<Tab>>(() => new Set([tab]))
-  useEffect(() => setVisited((v) => (v.has(tab) ? v : new Set(v).add(tab))), [tab])
   if (!session) return null
 
   const pane = (id: Tab, node: ReactNode) =>
-    visited.has(id) || tab === id ? (
-      <div key={id} className={`pane ${tab === id ? 'is-active' : ''}`} aria-hidden={tab !== id}>{node}</div>
-    ) : null
+    <div key={id} className={`pane ${tab === id ? 'is-active' : ''}`} aria-hidden={tab !== id}>{node}</div>
 
   return (
     <div className="fill main-in">
@@ -49,6 +46,7 @@ function Main() {
       </main>
       <PublishFab />
       <BottomNav />
+      <Tour />
     </div>
   )
 }

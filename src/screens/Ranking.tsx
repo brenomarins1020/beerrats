@@ -1,4 +1,3 @@
-import { motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -13,7 +12,6 @@ export function Ranking() {
   const [users, setUsers] = useState<User[] | null>(null)
 
   useEffect(() => {
-    if (tab !== 'ranking') return
     api.ranking().then(setUsers).catch(() => setUsers((u) => u ?? []))
   }, [refreshKey, tab])
 
@@ -34,8 +32,7 @@ export function Ranking() {
               const u = podium[i]
               if (!u) return <div key={i} className="podium__col" />
               return (
-                <motion.button key={u.id} className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}
-                  initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.08, duration: 0.45, ease: [0.22, 1, 0.36, 1] }}>
+                <button key={u.id} className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
                   {i === 0 && <span className="podium__crown"><IconCrown size={30} /></span>}
                   <Avatar url={u.avatar_url} name={u.username} size={i === 0 ? 78 : 62} ring />
                   <strong>@{u.username}</strong>
@@ -43,7 +40,7 @@ export function Ranking() {
                     <span className="podium__pos">{i + 1}º</span>
                     <span className="podium__pts">{u.points} pts</span>
                   </div>
-                </motion.button>
+                </button>
               )
             })}
           </div>

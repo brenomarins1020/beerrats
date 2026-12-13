@@ -27,7 +27,6 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
   const visible = asOverlay || tab === 'profile'
 
   useEffect(() => {
-    if (!visible) return
     api.profile(session?.token ?? null, username).then((d) => { setData(d); setError('') }).catch((e) => setError((e as Error).message))
   }, [username, refreshKey, session?.token, visible])
 
