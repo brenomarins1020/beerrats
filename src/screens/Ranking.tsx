@@ -1,10 +1,11 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
-import { IconCrown } from '../components/Icons'
+import { IconCrown, IconFilter, IconX } from '../components/Icons'
+import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 
 export function Ranking() {
@@ -15,17 +16,55 @@ export function Ranking() {
     api.ranking().then(setUsers).catch(() => setUsers((u) => u ?? []))
   }, [refreshKey, tab])
 
-  const podium = users?.slice(0, 3) ?? []
-  const rest = users?.slice(3) ?? []
+  const [college, setCollege] = useState<string | null>(null)
+  const [picker, setPicker] = useState(false)
+  // Só as faculdades que existem no app (de quem já tem conta), da com mais gente pra menos
+  const colleges = useMemo(() => {
+    const c = new Map<string, number>()
+    users?.forEach((u) => u.college && c.set(u.college, (c.get(u.college) ?? 0) + 1))
+    return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n, q]) => ({ n, q }))
+  }, [users])
+  useEffect(() => { if (college && !colleges.some((c) => c.n === college)) setCollege(null) }, [colleges, college])
+  const shown = college ? (users ?? []).filter((u) => u.college === college) : users ?? []
+
+  const podium = shown.slice(0, 3)
+  const rest = shown.slice(3)
 
   return (
     <div className="screen screen--scroll ranking">
       <header className="ranking__head">
-        <h1>Ranking</h1>
-        <p>Quem bebe mais 🍺</p>
+        <div className="ranking__title">
+          <h1>Ranking</h1>
+          {colleges.length > 0 && (
+            <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">
+              <IconFilter size={14} />
+              <span>{college ?? 'Faculdade'}</span>
+              {college && <i onClick={(e) => { e.stopPropagation(); setCollege(null) }} aria-label="Tirar filtro"><IconX size={12} /></i>}
+            </button>
+          )}
+        </div>
+        <p>{college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
       </header>
 
-      {users === null ? <Spinner /> : users.length === 0 ? <Empty title="Ninguém no ranking" text="Posta a primeira foto e assume o topo!" /> : (
+      <AnimatePresence>
+        {picker && (
+          <motion.div className="sheet-backdrop" onClick={() => setPicker(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
+              <span className="sheet__grip" />
+              <h3 className="sheet__title">Filtrar por faculdade</h3>
+              <div className="college-filter">
+                {[{ n: null as string | null, q: users?.length ?? 0 }, ...colleges].map((c) => (
+                  <button key={c.n ?? '__all'} className={`college-filter__opt ${college === c.n ? 'is-on' : ''}`} onClick={() => { setCollege(c.n); setPicker(false) }}>
+                    <span>{c.n ?? 'Todas'}</span><small>{c.q}</small>
+                  </button>
+                ))}
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
+      {users === null ? <Spinner /> : shown.length === 0 ? <Empty title="Ninguém no ranking" text="Posta a primeira foto e assume o topo!" /> : (
         <>
           <div className="podium">
             {[1, 0, 2].map((i) => {
@@ -47,9 +86,9 @@ export function Ranking() {
 
           {rest.length > 0 && (
             <ol className="rank-list">
-              {rest.map((u) => (
+              {rest.map((u, k) => (
                 <li key={u.id} className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
-                  <span className="rank-row__pos">{u.rank}º</span>
+                  <span className="rank-row__pos">{k + 4}º</span>
                   <Avatar url={u.avatar_url} name={u.username} size={38} />
                   <div className="rank-row__who">
                     <strong>@{u.username}</strong>

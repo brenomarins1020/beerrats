@@ -7,7 +7,7 @@ import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
-import { IconThumbDown, IconThumbUp } from '../components/Icons'
+import { IconThumbDown, IconThumbUp, IconShare } from '../components/Icons'
 
 // 'ponto' = voto bom (+2 pontos pro dono) | 'xoxa' = voto ruim (0)
 type Dir = 'ponto' | 'xoxa'
@@ -20,6 +20,9 @@ const preload = (url: string) => {
   i.decoding = 'async'
   i.src = url
 }
+
+const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
+const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
 export function Arena() {
   const { session, toast, refreshKey, tab, setArenaCount } = useStore()
@@ -76,7 +79,11 @@ export function Arena() {
   return (
     <div className="screen arena">
       <header className="arena__head">
-        <p>E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <b className="txt-quente">no ponto</b>?</p>
+        <p>
+          E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <span className="nowrap"><b className="txt-quente">no ponto</b>?<a className="share-btn" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
+            <IconShare size={15} />
+          </a></span>
+        </p>
       </header>
 
       <div className="arena__stack">

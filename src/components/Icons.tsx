@@ -42,6 +42,17 @@ export const IconPlus = ({ size, ...p }: P) => (
     <path d="M12 5v14M5 12h14" />
   </svg>
 )
+export const IconShare = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <circle cx="18" cy="5" r="3" /><circle cx="6" cy="12" r="3" /><circle cx="18" cy="19" r="3" />
+    <path d="M8.6 13.5l6.8 4M15.4 6.5l-6.8 4" />
+  </svg>
+)
+export const IconFilter = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M3 5h18l-7 8.5V19l-4 2v-7.5z" />
+  </svg>
+)
 export const IconCamera = ({ size, ...p }: P) => (
   <svg {...base(size)} {...p}>
     <path d="M4 8h3l2-3h6l2 3h3a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1Z" />

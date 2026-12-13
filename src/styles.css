@@ -193,7 +193,7 @@ input, textarea { -webkit-user-select: text; user-select: text; }
 
 /* ───── Arena ───── */
 .arena { display: flex; flex-direction: column; padding: calc(14px + var(--safe-t)) 16px 0; }
-.arena__head p { margin: 0; font-family: var(--display); font-weight: 700; font-size: 21px; line-height: 1.25; color: var(--text); }
+.arena__head p { margin: 0; font-family: var(--display); font-weight: 700; font-size: clamp(14px, 4.3vw, 21px); white-space: nowrap; line-height: 1.25; color: var(--text); }
 .txt-gelada { color: var(--gelada); }
 .txt-quente { color: var(--quente); }
 .arena__stack { position: relative; flex: 1; margin: 14px 0 6px; min-height: 0; }
@@ -425,3 +425,16 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 }
 .ffield__eye { flex: none; width: 40px; height: 40px; margin-right: -8px; display: grid; place-items: center; color: var(--muted); background: none; border: 0; }
 .profile__post { position: absolute; right: 18px; top: 50%; margin-top: -26px; width: 56px; height: 56px; border-radius: 50%; display: grid; place-items: center; background: var(--amber); color: #2a1606; box-shadow: 0 8px 22px rgba(242, 179, 61, 0.35); }
+.nowrap { white-space: nowrap; }
+.share-btn { display: inline-grid; place-items: center; width: 26px; height: 26px; margin-left: 7px; vertical-align: -4px; border-radius: 50%; background: #25d366; color: #fff; }
+.ranking__title { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.filter-btn { display: inline-flex; align-items: center; gap: 5px; max-width: 55%; padding: 6px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; color: var(--muted); background: rgba(255, 255, 255, 0.06); border: 1px solid var(--line); }
+.filter-btn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.filter-btn.is-on { color: #2a1606; background: var(--amber); border-color: var(--amber); }
+.filter-btn i { display: grid; place-items: center; margin-right: -3px; }
+.sheet__title { margin: 4px 4px 10px; font-size: 17px; font-weight: 800; }
+.college-filter { display: flex; flex-direction: column; gap: 6px; max-height: 50vh; overflow-y: auto; }
+.college-filter__opt { display: flex; justify-content: space-between; align-items: center; padding: 13px 14px; border-radius: 14px; background: rgba(255, 255, 255, 0.05); font-weight: 600; font-size: 15px; color: var(--text); text-align: left; }
+.college-filter__opt small { color: var(--muted); font-weight: 600; }
+.college-filter__opt.is-on { background: var(--amber); color: #2a1606; }
+.college-filter__opt.is-on small { color: #2a1606; }
