@@ -4,11 +4,11 @@ import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 
 // Horários de postar (Brasília) e contagem regressiva pro próximo
-const SLOTS = [
-  { label: 'manhã', icon: '☀️', at: '6h' },
-  { label: 'tarde', icon: '🌤️', at: '12h' },
-  { label: 'happy hour', icon: '🍻', at: '17h' },
-  { label: 'noite', icon: '🌙', at: '21h' },
+export const SLOTS = [
+  { label: 'manhã', icon: '☀️', at: '3h', range: '03:00 – 12:00' },
+  { label: 'tarde', icon: '🌤️', at: '12h', range: '12:00 – 17:00' },
+  { label: 'happy hour', icon: '🍻', at: '17h', range: '17:00 – 21:00' },
+  { label: 'noite', icon: '🌙', at: '21h', range: '21:00 – 03:00' },
 ]
 
 type Status = { can_post: boolean; window: string; next_at: string }

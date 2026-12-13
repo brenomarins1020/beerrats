@@ -13,6 +13,7 @@ import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
+import { SLOTS } from '../components/PostTimer'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
@@ -139,6 +140,16 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
               </motion.button>
             )}
           </div>
+
+          {mine && !asOverlay && (
+            <details className="hours">
+              <summary>🕒 Horários de postar</summary>
+              <ul>
+                {SLOTS.map((s) => <li key={s.label}><span>{s.icon} {s.label}</span><span>{s.range}</span></li>)}
+              </ul>
+              <p>1 foto por horário · horário de Brasília</p>
+            </details>
+          )}
 
           <h3 className="profile__section">Fotos com bebida</h3>
           {data.posts.length === 0 ? (
