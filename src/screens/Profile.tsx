@@ -10,10 +10,11 @@ import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
-import { IconBack, IconCamera, IconImage, IconLogout } from '../components/Icons'
+import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile } = useStore()
+  const [postSheet, setPostSheet] = useState(false)
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Post | null>(null)
@@ -114,11 +115,16 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <h2>@{u.username}</h2>
             {u.college && <p className="profile__college">🎓 {u.college}</p>}
             <span className="profile__rank">🏆 {u.rank}º no ranking · {u.points} pts</span>
+            {mine && !asOverlay && (
+              <motion.button className="profile__post" onClick={() => setPostSheet(true)} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
+                <IconPlus size={28} />
+              </motion.button>
+            )}
           </div>
 
           <h3 className="profile__section">Fotos com bebida</h3>
           {data.posts.length === 0 ? (
-            <p className="profile__none">{mine ? 'Você ainda não postou nada. Vai na Arena e toca no botão de baixo pra postar.' : 'Esse rato ainda não postou nada.'}</p>
+            <p className="profile__none">{mine ? 'Você ainda não postou nada. Toca no + aí em cima pra postar sua cerveja.' : 'Esse rato ainda não postou nada.'}</p>
           ) : (
             <div className="grid">
               {data.posts.map((p) => (
@@ -134,6 +140,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
       <AnimatePresence>{open && <PostViewer post={open} onClose={() => setOpen(null)} />}</AnimatePresence>
       <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
+      {mine && !asOverlay && <PhotoSourceSheet open={postSheet} onClose={() => setPostSheet(false)} onFile={setPostFile} />}
       <AnimatePresence>{raw && <AvatarCropper file={raw} onCancel={() => setRaw(null)} onDone={onCropped} />}</AnimatePresence>
       <AnimatePresence>
         {coverPicker && u && (

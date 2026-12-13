@@ -11,9 +11,8 @@ const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar �
 
 // Menu de postar: abre ao tocar no botão Arena (estando na Arena).
 export function PublishFab() {
-  const { tab, viewing, postMenu: open, setPostMenu: setOpen } = useStore()
+  const { tab, viewing, postMenu: open, setPostMenu: setOpen, postFile: file, setPostFile: setFile } = useStore()
   const onArena = tab === 'arena' && !viewing
-  const [file, setFile] = useState<File | null>(null)
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
 
@@ -66,7 +65,7 @@ export function PublishFab() {
 }
 
 function Compose({ file, onClose }: { file: File; onClose: () => void }) {
-  const { session, bump, toast, setTab, openProfile } = useStore()
+  const { session, bump, toast, openProfile } = useStore()
   const [caption, setCaption] = useState('')
   const [stage, setStage] = useState<'edit' | 'sending' | 'done'>('edit')
   const [progress, setProgress] = useState(0)
@@ -96,7 +95,6 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
       setTimeout(() => {
         bump()
         openProfile(null)
-        setTab('arena')
         toast('+1 ponto! Foto no ar 🍺', 'quente')
         onClose()
       }, 1300)

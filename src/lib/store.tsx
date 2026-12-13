@@ -23,6 +23,8 @@ type Store = {
   onboarding: boolean
   setOnboarding: (v: boolean) => void
   postMenu: boolean
+  postFile: File | null
+  setPostFile: (f: File | null) => void
   setPostMenu: (v: boolean) => void
   arenaCount: number
   setArenaCount: (fn: (n: number) => number) => void
@@ -42,6 +44,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   })
   const [tab, setTab] = useState<Tab>('arena')
   const [postMenu, setPostMenu] = useState(false)
+  const [postFile, setPostFile] = useState<File | null>(null)
   const [arenaCount, setArenaCountState] = useState(0)
   const setArenaCount = useCallback((fn: (n: number) => number) => setArenaCountState((n) => Math.max(0, fn(n))), [])
   const [refreshKey, setRefresh] = useState(0)
@@ -113,10 +116,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session, setSession, updateUser, tab, setTab, refreshKey,
       bump: () => setRefresh((k) => k + 1),
       viewing, openProfile: setViewing, toasts, toast, logout, onboarding, setOnboarding,
-      postMenu, setPostMenu, arenaCount, setArenaCount, refreshArenaCount,
+      postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount,
     }),
     [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout, onboarding, setOnboarding,
-      postMenu, arenaCount, setArenaCount, refreshArenaCount],
+      postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

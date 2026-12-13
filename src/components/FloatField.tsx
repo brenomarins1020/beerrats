@@ -19,7 +19,7 @@ export function FloatField({ label, value, onChange, prefix, type, ...rest }: Pr
       <motion.span
         className="ffield__label"
         initial={false}
-        animate={up ? { y: -12, scale: 0.74 } : { y: 0, scale: 1 }}
+        animate={up ? { y: -15, scale: 0.72 } : { y: 0, scale: 1 }}
         transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
       >
         {label}
