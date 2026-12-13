@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
-import type { Post, Session, User } from './types'
+import type { Comment, Post, Session, User } from './types'
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -15,6 +15,9 @@ const MESSAGES: Record<string, string> = {
   own_post: 'Não dá pra votar na própria foto, espertinho',
   user_not_found: 'Rato não encontrado',
   missing_image: 'Faltou a foto',
+  empty_comment: 'Escreve alguma coisa aí',
+  own_comment: 'Não dá pra comentar em você mesmo',
+  slow_down: 'Calma aí, muitos comentários seguidos',
 }
 
 export class ApiError extends Error {
@@ -39,6 +42,9 @@ export const api = {
     rpc<Session>('br_sign_up', { p_username: username, p_password: password }),
   signIn: (username: string, password: string) =>
     rpc<Session>('br_sign_in', { p_username: username, p_password: password }),
+  comment: (token: string, to: string, body: string) => rpc<void>('br_comment', { p_token: token, p_to_username: to, p_body: body }),
+  myComments: (token: string) => rpc<Comment[]>('br_my_comments', { p_token: token }),
+  dismissComment: (token: string, id: string) => rpc<void>('br_dismiss_comment', { p_token: token, p_id: id }),
   signOut: (token: string) => rpc<void>('br_sign_out', { p_token: token }),
   me: (token: string) => rpc<User>('br_me', { p_token: token }),
   updateProfile: (token: string, p: { avatar_url?: string; college?: string; cover?: string }) =>

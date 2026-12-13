@@ -1,6 +1,6 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from './api'
-import type { Session, User } from './types'
+import type { Comment, Session, User } from './types'
 
 export type Tab = 'ranking' | 'arena' | 'profile'
 export const TABS: Tab[] = ['ranking', 'arena', 'profile']
@@ -33,6 +33,9 @@ type Store = {
   arenaCount: number
   setArenaCount: (fn: (n: number) => number) => void
   refreshArenaCount: () => void
+  comments: Comment[]
+  dismissComment: (id: string) => void
+  refreshComments: () => void
 }
 
 const Ctx = createContext<Store>(null!)
@@ -108,15 +111,26 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     api.arenaCount(token).then((n) => setArenaCountState(n)).catch(() => {})
   }, [token])
 
-  // Badge de fotos novas: atualiza a cada 20s e quando o app volta pra frente
+  const [comments, setComments] = useState<Comment[]>([])
+  const refreshComments = useCallback(() => {
+    if (!token) { setComments([]); return }
+    api.myComments(token).then(setComments).catch(() => {})
+  }, [token])
+  const dismissComment = useCallback((id: string) => {
+    setComments((c) => c.filter((x) => x.id !== id))
+    if (token) api.dismissComment(token, id).catch(() => {})
+  }, [token])
+
+  // Badges (fotos novas e comentários): atualiza a cada 20s e quando o app volta pra frente
   useEffect(() => {
-    if (!token) return
-    refreshArenaCount()
-    const id = setInterval(refreshArenaCount, 20000)
-    const onVis = () => document.visibilityState === 'visible' && refreshArenaCount()
+    if (!token) { setComments([]); return }
+    const tick = () => { refreshArenaCount(); refreshComments() }
+    tick()
+    const id = setInterval(tick, 20000)
+    const onVis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', onVis)
     return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
-  }, [token, refreshArenaCount])
+  }, [token, refreshArenaCount, refreshComments])
 
   const value = useMemo<Store>(
     () => ({
@@ -124,9 +138,10 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       bump: () => setRefresh((k) => k + 1),
       viewing, openProfile: setViewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
       postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount,
+      comments, dismissComment, refreshComments,
     }),
     [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
-      postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount],
+      postMenu, postFile, arenaCount, setArenaCount, refreshArenaCount, comments, dismissComment, refreshComments],
   )
   return <Ctx.Provider value={value}>{children}</Ctx.Provider>
 }

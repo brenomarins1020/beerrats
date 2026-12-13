@@ -455,3 +455,15 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ask__actions .btn { height: 46px; }
 .btn--danger { background: var(--gelada); color: #fff; }
 .ask__actions .btn--ghost { background: rgba(255, 255, 255, 0.07); color: var(--text); }
+.podium__av { position: relative; display: inline-block; }
+.cbtn { flex: none; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #3a2b1f; color: var(--amber); border: 1px solid var(--line); }
+.podium__av .cbtn { position: absolute; right: -6px; top: -4px; width: 28px; height: 28px; background: var(--amber); color: #2a1606; border: 2px solid var(--bg); }
+.rank-row .cbtn { margin-left: 8px; }
+.inbox { margin: 12px 16px 4px; display: flex; flex-direction: column; gap: 8px; }
+.inbox__title { margin: 0 0 2px; font-weight: 700; font-size: 14px; color: var(--text); }
+.inbox__title small { margin-left: 6px; color: var(--muted); font-weight: 500; font-size: 12px; }
+.inbox__item { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 16px; background: #2f2219; border: 1px solid rgba(242, 179, 61, 0.25); cursor: pointer; }
+.inbox__body { min-width: 0; flex: 1; }
+.inbox__body strong { font-size: 13.5px; }
+.inbox__body strong small { color: var(--muted); font-weight: 500; margin-left: 4px; }
+.inbox__body p { margin: 2px 0 0; font-size: 14.5px; line-height: 1.35; overflow-wrap: anywhere; }
