@@ -11,16 +11,27 @@ const cleanUser = (v: string) => v.toLowerCase().replace(/[^a-z0-9_.]/g, '').sli
 
 // Emojis parados no fundo, só balançando bem devagar
 const FLOATERS = [
-  { e: '🍺', x: '8%', y: '9%', s: 30 }, { e: '🏆', x: '80%', y: '7%', s: 26 },
-  { e: '📸', x: '86%', y: '38%', s: 24 }, { e: '🍻', x: '4%', y: '44%', s: 26 },
-  { e: '🏆', x: '12%', y: '80%', s: 22 }, { e: '🍺', x: '82%', y: '84%', s: 28 },
-  { e: '📸', x: '46%', y: '4%', s: 20 },
+  { e: '🍺', x: '72%', y: '3%', s: 28 }, { e: '🏆', x: '86%', y: '16%', s: 24 },
+  { e: '📸', x: '84%', y: '34%', s: 24 }, { e: '🍻', x: '8%', y: '38%', s: 26 },
+  { e: '🏆', x: '50%', y: '40%', s: 20 }, { e: '🍺', x: '4%', y: '92%', s: 24 },
+  { e: '📸', x: '86%', y: '92%', s: 22 },
 ]
+
+// Pede pro navegador salvar usuário e senha (Chrome/Android mostra "Salvar senha?").
+// No iPhone o Safari oferece salvar no Keychain quando o formulário é enviado e some.
+async function saveLogin(id: string, password: string) {
+  try {
+    const PC = (window as unknown as { PasswordCredential?: new (d: { id: string; password: string; name?: string }) => Credential }).PasswordCredential
+    if (PC && navigator.credentials) await Promise.race([navigator.credentials.store(new PC({ id, password, name: id })), new Promise((r) => setTimeout(r, 1500))])
+  } catch { /* navegador sem suporte: tudo bem */ }
+}
 
 export function Auth() {
   const { setSession, setOnboarding } = useStore()
-  const [mode, setMode] = useState<'login' | 'signup'>('signup')
-  const [username, setUsername] = useState('')
+  // Se já entrou neste aparelho antes, abre direto no "Entrar" com o usuário preenchido
+  const lastUser = localStorage.getItem('br_last_user') ?? ''
+  const [mode, setMode] = useState<'login' | 'signup'>(lastUser ? 'login' : 'signup')
+  const [username, setUsername] = useState(lastUser)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
@@ -40,13 +51,11 @@ export function Auth() {
     if (mode === 'signup' && password !== confirm) return setError('As senhas não batem')
     setLoading(true)
     try {
-      if (mode === 'signup') {
-        const s = await api.signUp(username, password)
-        setOnboarding(true)
-        setSession(s)
-      } else {
-        setSession(await api.signIn(username, password))
-      }
+      const s = mode === 'signup' ? await api.signUp(username, password) : await api.signIn(username, password)
+      localStorage.setItem('br_last_user', s.user.username)
+      await saveLogin(s.user.username, password)
+      if (mode === 'signup') setOnboarding(true)
+      setSession(s)
     } catch (err) {
       setError((err as Error).message)
       setLoading(false)
@@ -57,7 +66,7 @@ export function Auth() {
     <div className="auth">
       <div className="auth__glow" />
       {FLOATERS.map((f, i) => (
-        <span key={i} className="auth__float" style={{ left: f.x, top: f.y, fontSize: f.s, animationDelay: `-${i * 1.7}s`, animationDuration: `${9 + (i % 3) * 2}s` }}>{f.e}</span>
+        <span key={i} className="auth__float" style={{ left: f.x, top: f.y, fontSize: f.s, animationDelay: `-${i * 2.3}s`, animationDuration: `${10 + (i % 3) * 3}s` }}>{f.e}</span>
       ))}
 
       <div className="auth__inner">
@@ -83,20 +92,20 @@ export function Auth() {
             ))}
           </div>
 
-          <form onSubmit={submit} className="auth__form">
-            <FloatField label="Usuário" prefix="@" value={username} onChange={(v) => setUsername(cleanUser(v))} autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} />
-            <FloatField label="Senha" type="password" value={password} onChange={setPassword} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
+          <form onSubmit={submit} className="auth__form" method="post" action="/" autoComplete="on">
+            <FloatField label="Usuário" prefix="@" name="username" id="username" value={username} onChange={(v) => setUsername(cleanUser(v))} autoCapitalize="none" autoCorrect="off" autoComplete="username" spellCheck={false} />
+            <FloatField label="Senha" type="password" name="password" id="password" value={password} onChange={setPassword} autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
             <AnimatePresence initial={false}>
               {mode === 'signup' && (
                 <motion.div key="confirm" initial={{ opacity: 0, height: 0 }} animate={{ opacity: 1, height: 'auto' }} exit={{ opacity: 0, height: 0 }} transition={{ duration: 0.3 }} style={{ overflow: 'hidden' }}>
-                  <FloatField label="Confirmar senha" type="password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
+                  <FloatField label="Confirmar senha" type="password" name="confirm-password" id="confirm-password" value={confirm} onChange={setConfirm} autoComplete="new-password" />
                 </motion.div>
               )}
             </AnimatePresence>
 
             <p className="auth__error" aria-live="polite">{error}</p>
 
-            <motion.button className="btn btn--primary btn--block" disabled={loading} whileTap={{ scale: 0.97 }}>
+            <motion.button type="submit" className="btn btn--primary btn--block" disabled={loading} whileTap={{ scale: 0.97 }}>
               {loading ? <span className="dots"><i /><i /><i /></span> : 'Bora beber 🍺'}
             </motion.button>
           </form>
