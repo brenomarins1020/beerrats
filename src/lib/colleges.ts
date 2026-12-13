@@ -67,10 +67,22 @@ export const COLLEGES: [string, string][] = [
 
 export const norm = (s: string) => s.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim()
 
-export function searchColleges(q: string, limit = 6): [string, string][] {
-  const n = norm(q)
-  if (!n) return COLLEGES.slice(0, limit)
-  const starts = COLLEGES.filter(([s]) => norm(s).startsWith(n))
-  const rest = COLLEGES.filter(([s, name]) => !starts.some(([x]) => x === s) && (norm(s).includes(n) || norm(name).includes(n)))
-  return [...starts, ...rest].slice(0, limit)
+// Chave de comparação: sem acento, sem maiúscula, sem espaço/traço.
+const key = (s: string) => norm(s).replace(/[^a-z0-9]/g, '')
+
+const SMALL = new Set(['de', 'da', 'do', 'das', 'dos', 'e'])
+
+// Transforma o que a pessoa digitou no nome "oficial" da faculdade:
+// "usp", "Usp", "USP" -> "USP"; "UNICAMP", "unicamp" -> "Unicamp".
+export function canonicalCollege(input: string): string {
+  const raw = input.trim().replace(/\s+/g, ' ').slice(0, 60)
+  if (!raw) return ''
+  const k = key(raw)
+  const hit = COLLEGES.find(([sigla, nome]) => key(sigla) === k || key(nome) === k)
+  if (hit) return hit[0]
+  const words = raw.split(' ')
+  if (words.length === 1 && raw.length <= 5) return raw.toUpperCase()
+  return words
+    .map((w, i) => (i > 0 && SMALL.has(w.toLowerCase()) ? w.toLowerCase() : w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()))
+    .join(' ')
 }

@@ -7,7 +7,8 @@ import { compressImage } from '../lib/image'
 import { Avatar } from '../components/Avatar'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
-import { CollegePicker } from '../components/CollegePicker'
+import { FloatField } from '../components/FloatField'
+import { canonicalCollege } from '../lib/colleges'
 import { IconCamera, IconImage } from '../components/Icons'
 
 export function Onboarding() {
@@ -33,7 +34,7 @@ export function Onboarding() {
     try {
       const avatar_url = blob ? await uploadImage(blob, 'avatars') : undefined
       const coverValue = cover === 'photo' && coverFile ? await uploadImage(coverFile.blob, 'covers') : cover
-      const user = await api.updateProfile(session.token, { avatar_url, college: college.trim(), cover: coverValue })
+      const user = await api.updateProfile(session.token, { avatar_url, college: canonicalCollege(college), cover: coverValue })
       updateUser(user)
       setOnboarding(false)
       toast(`Bem-vindo, @${user.username} 🍺`, 'quente')
@@ -90,7 +91,7 @@ export function Onboarding() {
                 <motion.button key={id} className={`swatch ${cover === id ? 'is-on' : ''}`} style={{ background: COVERS[id] }} onClick={() => setCover(id)} whileTap={{ scale: 0.88 }} aria-label={id} />
               ))}
             </div>
-            <CollegePicker value={college} onChange={setCollege} />
+            <FloatField label="Sua faculdade" value={college} onChange={setCollege} maxLength={60} autoCapitalize="words" autoComplete="off" />
             <p className="auth__error">{error}</p>
             <div className="onb__actions">
               <button className="btn btn--primary btn--block" onClick={finish} disabled={saving}>
