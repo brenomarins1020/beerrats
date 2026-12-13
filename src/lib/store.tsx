@@ -1,0 +1,89 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import { api } from './api'
+import type { Session, User } from './types'
+
+export type Tab = 'ranking' | 'feed' | 'arena' | 'reels' | 'profile'
+export const TABS: Tab[] = ['ranking', 'feed', 'arena', 'reels', 'profile']
+
+type Toast = { id: number; text: string; tone?: 'gelada' | 'quente' | 'info' }
+
+type Store = {
+  session: Session | null
+  setSession: (s: Session | null) => void
+  updateUser: (u: User) => void
+  tab: Tab
+  setTab: (t: Tab) => void
+  refreshKey: number
+  bump: () => void
+  viewing: string | null
+  openProfile: (username: string | null) => void
+  toasts: Toast[]
+  toast: (text: string, tone?: Toast['tone']) => void
+  logout: () => void
+}
+
+const Ctx = createContext<Store>(null!)
+const KEY = 'br_session'
+
+export function StoreProvider({ children }: { children: ReactNode }) {
+  const [session, setSessionState] = useState<Session | null>(() => {
+    try {
+      return JSON.parse(localStorage.getItem(KEY) || 'null')
+    } catch {
+      return null
+    }
+  })
+  const [tab, setTab] = useState<Tab>('feed')
+  const [refreshKey, setRefresh] = useState(0)
+  const [viewing, setViewing] = useState<string | null>(null)
+  const [toasts, setToasts] = useState<Toast[]>([])
+
+  const setSession = useCallback((s: Session | null) => {
+    setSessionState(s)
+    if (s) localStorage.setItem(KEY, JSON.stringify(s))
+    else localStorage.removeItem(KEY)
+  }, [])
+
+  const updateUser = useCallback((u: User) => {
+    setSessionState((prev) => {
+      if (!prev) return prev
+      const next = { ...prev, user: u }
+      localStorage.setItem(KEY, JSON.stringify(next))
+      return next
+    })
+  }, [])
+
+  const toast = useCallback((text: string, tone: Toast['tone'] = 'info') => {
+    const id = Date.now() + Math.random()
+    setToasts((t) => [...t.slice(-2), { id, text, tone }])
+    setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
+  }, [])
+
+  const logout = useCallback(() => {
+    if (session) api.signOut(session.token).catch(() => {})
+    setSession(null)
+    setTab('feed')
+    setViewing(null)
+  }, [session, setSession])
+
+  // Revalida a sessão e atualiza os pontos quando o app abre
+  useEffect(() => {
+    if (!session) return
+    api.me(session.token).then(updateUser).catch((e) => {
+      if (e?.code === 'invalid_session') setSession(null)
+    })
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token, refreshKey])
+
+  const value = useMemo<Store>(
+    () => ({
+      session, setSession, updateUser, tab, setTab, refreshKey,
+      bump: () => setRefresh((k) => k + 1),
+      viewing, openProfile: setViewing, toasts, toast, logout,
+    }),
+    [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, logout],
+  )
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
+
+export const useStore = () => useContext(Ctx)
