@@ -7,7 +7,7 @@ import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
-import { IconThumbDown, IconThumbUp, IconShare } from '../components/Icons'
+import { IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
 
 // 'ponto' = voto bom (+2 pontos pro dono) | 'xoxa' = voto ruim (0)
 type Dir = 'ponto' | 'xoxa'
@@ -25,7 +25,8 @@ const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas f�
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
 export function Arena() {
-  const { session, toast, refreshKey, tab, setArenaCount } = useStore()
+  const { session, toast, refreshKey, tab, setArenaCount, refreshArenaCount, refreshComments, bump } = useStore()
+  const [reloading, setReloading] = useState(false)
   const [queue, setQueue] = useState<Post[] | null>(null)
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
@@ -53,6 +54,26 @@ export function Arena() {
   // Busca ao abrir, quando alguém posta (refreshKey) e sempre que volta pra Arena com a fila vazia
   useEffect(() => { fetchMore() }, [refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab === 'arena' && queue && queue.length < 3) fetchMore() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Recarregar: gira o ícone, busca tudo de novo e troca as fotos sem piscar a tela
+  const reload = async () => {
+    if (!session || reloading) return
+    buzz(8)
+    setReloading(true)
+    const wait = new Promise((r) => setTimeout(r, 700))
+    try {
+      const data = await api.arena(session.token, 15)
+      data.forEach((p) => preload(p.image_url))
+      await wait
+      setQueue(data.filter((d) => !voted.current.has(d.id)))
+      refreshArenaCount(); refreshComments(); bump()
+    } catch (e) {
+      await wait
+      toast((e as Error).message, 'gelada')
+    } finally {
+      setReloading(false)
+    }
+  }
 
   const vote = (dir: Dir) => {
     if (!session || !queue?.length) return
@@ -83,9 +104,14 @@ export function Arena() {
       <header className="arena__head">
         <p>
           E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <span className="nowrap"><b className="txt-quente">no ponto</b>?<a className="share-btn" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
-            <IconShare size={15} />
+            <IconShare size={18} />
           </a></span>
         </p>
+        <motion.button className="reload-btn" onClick={reload} aria-label="Recarregar" disabled={reloading}
+          animate={reloading ? { rotate: 360 } : { rotate: 0 }}
+          transition={reloading ? { duration: 0.7, ease: 'linear', repeat: Infinity } : { duration: 0 }}>
+          <IconRefresh size={19} />
+        </motion.button>
       </header>
 
       <div className="arena__stack">

@@ -114,7 +114,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [comments, setComments] = useState<Comment[]>([])
   const refreshComments = useCallback(() => {
     if (!token) { setComments([]); return }
-    api.myComments(token).then(setComments).catch(() => {})
+    api.myComments(token).then((c) => setComments(Array.isArray(c) ? c : [])).catch(() => {})
   }, [token])
   const dismissComment = useCallback((id: string) => {
     setComments((c) => c.filter((x) => x.id !== id))

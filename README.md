@@ -7,7 +7,9 @@ A rede social de quem bebe. Poste foto da sua bebida, vote **quente** ou **gelad
 |---|---|
 | 📸 Postar uma foto | **+1** |
 | 👍 Receber **no ponto** na Arena | **+2** |
-| 👎 Receber **xoxa** na Arena | 0 |
+| 👎 Receber **xoxa** na Arena | **−1** |
+
+Apagar uma foto apaga também os pontos dela (a foto e os votos que ela recebeu).
 
 ## Telas
 Menu de baixo com 3 botões (dá pra tocar ou arrastar o dedo):
