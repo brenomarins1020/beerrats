@@ -1,7 +1,7 @@
 {
   "name": "Beer Rats",
   "short_name": "Beer Rats",
-  "description": "A rede social dos ratos de bar",
+  "description": "A rede social de quem bebe",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
