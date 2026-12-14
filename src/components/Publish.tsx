@@ -7,6 +7,8 @@ import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
 import { IconCamera, IconImage, IconX } from './Icons'
+import { showStreak } from './Streak'
+import { PREVIEW_FOGO } from '../lib/preview'
 
 const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar 🎉', 'Rato de bar 🐀', 'Bem gelada 🧊']
 
@@ -72,7 +74,7 @@ export function PublishFab() {
 }
 
 function Compose({ file, onClose }: { file: File; onClose: () => void }) {
-  const { session, bump, toast, openProfile } = useStore()
+  const { session, bump, toast, openProfile, updateUser } = useStore()
   const [caption, setCaption] = useState('')
   const [stage, setStage] = useState<'edit' | 'sending' | 'done'>('edit')
   const [progress, setProgress] = useState(0)
@@ -95,7 +97,11 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
     try {
       const blob = await compressImage(file)
       const url = await uploadImage(blob, 'posts')
+      const before = session.user.streak ?? 0
       await api.createPost(session.token, url, caption.trim())
+      // Foguinho: pega a sequência nova e, se subiu, mostra a animação contando (por enquanto só na preview)
+      const me = PREVIEW_FOGO ? await api.me(session.token).catch(() => null) : null
+      if (me) updateUser(me)
       setProgress(1)
       setStage('done')
       buzz([20, 40, 20])
@@ -104,6 +110,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
         openProfile(null)
         toast('+1 ponto! Foto no ar 🍺', 'quente')
         onClose()
+        if (me && (me.streak ?? 0) > before) setTimeout(() => showStreak(before, me.streak ?? 0), 450)
       }, 1300)
     } catch (e) {
       setStage('edit')

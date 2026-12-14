@@ -14,6 +14,7 @@ import { PostViewer } from '../components/PostViewer'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
+import { Fire } from '../components/Streak'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
@@ -134,7 +135,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
           </div>
 
           <div className="profile__id">
-            <h2>@{u.username}</h2>
+            <h2>@{u.username} <Fire n={u.streak} /></h2>
             {mine && !asOverlay ? (
               <button className="profile__college profile__college--edit" onClick={() => { setCollegeDraft(u.college ?? ''); setCollegeOpen(true) }}>
                 🎓 {u.college || 'Adicionar faculdade'} <IconPencil size={13} />

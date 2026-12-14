@@ -3,6 +3,7 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { PREVIEW_ARENA } from '../lib/preview'
+import { Fire } from '../components/Streak'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
@@ -317,7 +318,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
       <div className="card__author">
         <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
         <div>
-          <strong>@{post.author.username}</strong>
+          <strong>@{post.author.username} <Fire n={post.author.streak} /></strong>
           {post.author.college && <span>{post.author.college}</span>}
         </div>
       </div>

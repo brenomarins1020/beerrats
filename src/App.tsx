@@ -7,6 +7,7 @@ import { BottomNav } from './components/BottomNav'
 import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
 import { Announce } from './components/Announce'
+import { StreakFx } from './components/Streak'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
@@ -51,6 +52,7 @@ function Main() {
       <BottomNav />
       <Tour />
       <Announce />
+      <StreakFx />
     </div>
   )
 }

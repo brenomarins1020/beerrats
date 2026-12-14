@@ -10,9 +10,10 @@ export type User = {
   geladas: number
   points: number
   rank: number
+  streak?: number
 }
 
-export type Author = Pick<User, 'id' | 'username' | 'college' | 'avatar_url'>
+export type Author = Pick<User, 'id' | 'username' | 'college' | 'avatar_url' | 'streak'>
 
 export type Post = {
   id: string

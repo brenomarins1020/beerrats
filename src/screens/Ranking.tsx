@@ -10,6 +10,7 @@ import { IconCrown, IconFilter, IconX } from '../components/Icons'
 import { buzz } from '../lib/haptics'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
+import { Fire } from '../components/Streak'
 import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
 
 export function Ranking() {
@@ -110,7 +111,7 @@ export function Ranking() {
                   <motion.span className="podium__av" layoutId={`av-${u.id}`} transition={MOVE}>
                     <Avatar url={u.avatar_url} name={u.username} size={i === 0 ? 78 : 62} ring />
                   </motion.span>
-                  <strong>@{u.username}</strong>
+                  <strong>@{u.username} <Fire n={u.streak} /></strong>
                   <div className={`podium__base podium__base--${i + 1}`}>
                     <span className="podium__pos">{i + 1}º</span>
                     <Pts className="podium__pts" n={u.points} suffix=" pts" />
@@ -127,7 +128,7 @@ export function Ranking() {
                   <span className="rank-row__pos">{k + 4}º</span>
                   <motion.span layoutId={`av-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
                   <div className="rank-row__who">
-                    <strong>@{u.username}</strong>
+                    <strong>@{u.username} <Fire n={u.streak} /></strong>
                     {u.college && <span>{u.college}</span>}
                   </div>
                   <span className="rank-row__pts"><Pts n={u.points} /> <small>pts</small></span>

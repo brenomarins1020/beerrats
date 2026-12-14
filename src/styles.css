@@ -767,3 +767,22 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ann2__colors i { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid; transition: transform 0.2s, box-shadow 0.2s; }
 .ann2__colors i.is-on { transform: scale(1.2); box-shadow: 0 0 0 2px #120b06, 0 0 0 3px #fff; }
 .ann2__sent { position: absolute; left: 50%; top: 45%; padding: 10px 16px; border-radius: 14px; background: var(--quente); color: #fff; font-weight: 800; font-size: 13px; white-space: nowrap; box-shadow: 0 10px 26px rgba(0, 0, 0, 0.5); }
+
+/* ───── Foguinhos (preview) ───── */
+.fire { display: inline-flex; align-items: center; gap: 1px; margin-left: 3px; font-size: 0.82em; font-weight: 800; color: #ff8a3d; white-space: nowrap; vertical-align: 1px; }
+.streak { position: absolute; inset: 0; z-index: 500; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: calc(20px + var(--safe-t)) 26px calc(24px + var(--safe-b)); text-align: center;
+  background: radial-gradient(circle at 50% 36%, rgba(255, 122, 40, 0.38), rgba(26, 18, 12, 0.97) 58%), #120b06; }
+.streak__flame { font-size: 112px; line-height: 1; filter: drop-shadow(0 10px 30px rgba(255, 110, 30, 0.55)); }
+.streak__count { position: relative; height: 92px; min-width: 120px; display: flex; justify-content: center; overflow: hidden; font-family: var(--display); font-size: 84px; font-weight: 800; line-height: 92px; color: #ff9a3d; text-shadow: 0 4px 24px rgba(255, 120, 40, 0.5); }
+.streak__count span { display: inline-block; }
+.streak h2 { margin-top: 2px; font-size: 26px; }
+.streak p { margin: 0 0 14px; color: var(--muted); font-size: 15px; max-width: 290px; }
+.streak__week { display: flex; gap: 8px; margin-bottom: 22px; }
+.streak__day { display: flex; flex-direction: column; align-items: center; gap: 5px; }
+.streak__day small { font-size: 11px; font-weight: 800; color: var(--muted); }
+.streak__day.is-today small { color: #ff9a3d; }
+.streak__dot { width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; background: rgba(255, 255, 255, 0.06); border: 1.5px solid rgba(255, 255, 255, 0.1); }
+.streak__dot i { font-style: normal; font-size: 18px; }
+.streak__day.is-on .streak__dot { background: rgba(255, 122, 40, 0.18); border-color: rgba(255, 140, 60, 0.7); }
+.streak__day.is-today .streak__dot { border-width: 2px; }
+.streak__ok { max-width: 320px; background: linear-gradient(180deg, #ffa24d, #ff7a29); color: #2a1606; box-shadow: 0 10px 26px rgba(255, 122, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
