@@ -251,14 +251,21 @@ export function Arena() {
         </span>
       </header>
 
-      <PostTimer />
+      {!DEMO && <PostTimer />}
 
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
         {queue === null ? (
           <Spinner />
         ) : queue.length === 0 ? (
-          <Empty title="Você zerou o bar 🍻" text="Já votou em todas as fotos. Toca no botão Arena aí embaixo e posta a sua!" />
+          DEMO ? (
+            <div className="arena__done">
+              <img src="/rat-square.jpg" alt="" />
+              <h3>Você zerou o bar 🍻</h3>
+              <p>Já votou em todas as fotos.</p>
+              <PostTimer compact />
+            </div>
+          ) : <Empty title="Você zerou o bar 🍻" text="Já votou em todas as fotos. Toca no botão Arena aí embaixo e posta a sua!" />
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
@@ -268,7 +275,7 @@ export function Arena() {
         )}
       </div>
 
-      <div className={`arena__actions ${DEMO ? "arena__actions--corners" : ""}`}>
+      <div className={`arena__actions ${DEMO ? "arena__actions--corners" : ""} ${DEMO && queue && !queue.length ? "is-gone" : ""}`}>
         <motion.button className="vote vote--xoxa" onClick={() => vote('xoxa')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="Xoxa" animate={bounceL}>
           <IconThumbDown size={36} />
           <span>Xoxa</span>

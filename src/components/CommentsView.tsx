@@ -1,4 +1,4 @@
-import { AnimatePresence, motion } from 'framer-motion'
+import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
@@ -52,6 +52,34 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
   const byId = new Map(comments.map((c) => [c.id, c]))
   const list = order.map((id) => byId.get(id)!).filter(Boolean)
 
+  // Lista no topo + puxar mais pra baixo = fecha e volta pra foto
+  const pull = useMotionValue(0)
+  useEffect(() => {
+    const el = listRef.current
+    if (!el) return
+    let y0 = 0, pulling = false
+    const start = (e: TouchEvent) => { y0 = e.touches[0].clientY; pulling = false }
+    const move = (e: TouchEvent) => {
+      const dy = e.touches[0].clientY - y0
+      if (el.scrollTop <= 0 && dy > 0) {
+        if (!pulling) { pulling = true; y0 = e.touches[0].clientY; return }
+        e.preventDefault()
+        pull.set(dy * 0.6)
+      } else if (pulling) { pulling = false; pull.set(0) }
+    }
+    const end = () => {
+      if (!pulling) return
+      pulling = false
+      if (pull.get() > 70) { buzz(8); onClose() }
+      else animate(pull, 0, { type: 'spring', stiffness: 400, damping: 32 })
+    }
+    el.addEventListener('touchstart', start, { passive: true })
+    el.addEventListener('touchmove', move, { passive: false })
+    el.addEventListener('touchend', end)
+    el.addEventListener('touchcancel', end)
+    return () => { el.removeEventListener('touchstart', start); el.removeEventListener('touchmove', move); el.removeEventListener('touchend', end); el.removeEventListener('touchcancel', end) }
+  }, [size, onClose, pull])
+
   const photoH = size ? Math.round(size.h * 0.34) : 0
   return (
     <div className="cview" ref={box}>
@@ -66,9 +94,11 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
               exit={{ width: size.w, height: size.h, borderRadius: 0, transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}
               transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }} />
           </motion.div>
+          <motion.div className="cview__pullwrap" style={{ y: pull }}>
           <motion.div className="cview__sheet" style={{ top: photoH }}
             initial={{ y: size.h }} animate={{ y: 0 }} exit={{ y: size.h, transition: { duration: 0.26 } }}
             transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }}>
+            <div className="cview__inner">
             <div className="cview__head">
               <span className="sheet__grip" />
               <h3>Comentários</h3>
@@ -83,6 +113,8 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
             <button className="cview__compose" onClick={onCompose}>
               <span>Comenta aí…</span>
             </button>
+            </div>
+          </motion.div>
           </motion.div>
         </>
       )}

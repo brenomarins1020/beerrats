@@ -32,7 +32,7 @@ const clock = (ms: number) => {
 }
 
 // photo: foto que está na tela (o horário dela entra no quadradinho certo, em vermelho)
-export function PostTimer({ photo }: { photo?: { id: string; at: string } } = {}) {
+export function PostTimer({ photo, compact }: { photo?: { id: string; at: string }; compact?: boolean } = {}) {
   const { session, refreshKey, tab, setPostMenu, canPost } = useStore()
   const [st, setSt] = useState<Status | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -58,6 +58,17 @@ export function PostTimer({ photo }: { photo?: { id: string; at: string } } = {}
   if (!st) return <div className="ptimer ptimer--ghost" />
   const open = st.can_post
   const tap = () => { if (!open) return; buzz(8); canPost().then((ok) => ok && setPostMenu(true)) }
+
+  // Versão resumida (aparece no meio da tela quando acabam as fotos)
+  if (compact) return (
+    <button className={`ptimer ptimer--compact ${open ? 'ptimer--open' : ''}`} onClick={tap}>
+      <p className="ptimer__big">{open ? '📸 Você pode postar agora!' : '⏳ Próxima foto liberada em'}</p>
+      <p className="ptimer__sub">{open ? <>Acaba em <b>{clock(left)}</b></> : <b>{clock(left)}</b>}</p>
+      <div className="ptimer__mini">
+        {SLOTS.map((s) => <span key={s.label} className={s.label === st.window ? 'is-cur' : ''}>{s.at}</span>)}
+      </div>
+    </button>
+  )
 
   return (
     <button className={`ptimer ${open ? 'ptimer--open' : ''}`} onClick={tap}>

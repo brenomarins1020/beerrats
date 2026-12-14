@@ -653,3 +653,20 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .crow__heart small { font-size: 11px; font-weight: 700; }
 .crow__heart.is-on { color: #ff3b4a; }
 .cview__compose { flex: none; margin: 8px 12px calc(10px + var(--safe-b)); height: 44px; border-radius: 22px; border: 1px solid var(--line); background: rgba(255, 255, 255, 0.05); color: var(--muted); font-size: 15px; text-align: left; padding: 0 16px; }
+
+/* ───── Preview: timer só quando acabam as fotos ───── */
+.arena__done { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; padding: 0 28px 120px; text-align: center; }
+.arena__done img { width: 92px; height: 92px; border-radius: 26px; object-fit: cover; border: 3px solid var(--amber); }
+.arena__done h3 { margin-top: 6px; font-size: 22px; }
+.arena__done p { margin: 0; color: var(--muted); }
+.ptimer--compact { width: auto; min-width: 250px; margin-top: 16px; align-items: center; gap: 2px; padding: 12px 18px 10px; }
+.ptimer__big { margin: 0 !important; font-size: 15px; font-weight: 800; color: var(--text) !important; }
+.ptimer__sub { margin: 0 !important; font-size: 13px; color: var(--muted) !important; }
+.ptimer__sub b { font-variant-numeric: tabular-nums; color: var(--amber); font-weight: 800; }
+.ptimer--open .ptimer__sub b { color: var(--quente); }
+.ptimer__mini { display: flex; gap: 10px; margin-top: 6px; font-size: 10.5px; font-weight: 700; color: var(--muted); opacity: 0.7; }
+.ptimer__mini .is-cur { color: var(--amber); opacity: 1; }
+.cview__inner { display: flex; flex-direction: column; flex: 1; min-height: 0; }
+.cview__pullwrap { position: absolute; inset: 0; pointer-events: none; }
+.cview__pullwrap > .cview__sheet { pointer-events: auto; }
+.arena__actions.is-gone { display: none; }
