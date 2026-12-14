@@ -7,7 +7,19 @@ import { Spinner } from './BeerLoader'
 
 // Foto pronta (formato story 9:16) com o ranking e os números do app, pra mandar pros amigos
 const W = 1080, H = 1920
-const AMBER = '#f2b33d', TEXT = '#f6ecdf', MUTED = '#b5a08a', GREEN = '#2fc47e'
+const TEXT = '#f6ecdf', MUTED = '#b5a08a', GREEN = '#2fc47e'
+
+// Cores que a pessoa escolhe antes de compartilhar
+export type Theme = { id: string; name: string; accent: string; rgb: string; bg: [string, string, string] }
+export const THEMES: Theme[] = [
+  { id: 'marrom', name: 'Marrom', accent: '#f2b33d', rgb: '242,179,61', bg: ['#33210f', '#1a120c', '#0f0905'] },
+  { id: 'verde', name: 'Verde', accent: '#3ad98e', rgb: '58,217,142', bg: ['#0f3a26', '#0b2118', '#06120c'] },
+  { id: 'rosa', name: 'Rosa', accent: '#ff5fa2', rgb: '255,95,162', bg: ['#4a1430', '#2a0b1c', '#16060f'] },
+  { id: 'azul', name: 'Azul', accent: '#4fb3ff', rgb: '79,179,255', bg: ['#0f2a4a', '#0a1a2e', '#060f1a'] },
+  { id: 'preto', name: 'Preto', accent: '#ffffff', rgb: '255,255,255', bg: ['#2a2a2e', '#141416', '#0a0a0b'] },
+]
+// Cor de destaque do desenho atual (trocada logo antes de desenhar, que é tudo síncrono)
+let AMBER = THEMES[0].accent, RGB = THEMES[0].rgb
 const DISPLAY = '"Bricolage Grotesque", Inter, sans-serif'
 
 const loadImg = (src: string) => new Promise<HTMLImageElement | null>((res) => {
@@ -51,7 +63,7 @@ function fit(ctx: CanvasRenderingContext2D, t: string, max: number) {
   return t + '…'
 }
 
-export async function drawRanking(all: User[], shown: User[], college: string | null, meId?: string) {
+export async function drawRanking(all: User[], shown: User[], college: string | null, meId?: string, theme: Theme = THEMES[0]) {
   await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
   const top = shown.slice(0, 5)
   const me = meId ? all.find((u) => u.id === meId) : undefined
@@ -60,9 +72,10 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
 
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const ctx = c.getContext('2d')!
-  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#33210f'); g.addColorStop(0.5, '#1a120c'); g.addColorStop(1, '#0f0905')
+  AMBER = theme.accent; RGB = theme.rgb
+  const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, theme.bg[0]); g.addColorStop(0.5, theme.bg[1]); g.addColorStop(1, theme.bg[2])
   ctx.fillStyle = g; ctx.fillRect(0, 0, W, H)
-  const glow = ctx.createRadialGradient(W / 2, 240, 20, W / 2, 240, 620); glow.addColorStop(0, 'rgba(242,179,61,0.28)'); glow.addColorStop(1, 'rgba(242,179,61,0)')
+  const glow = ctx.createRadialGradient(W / 2, 240, 20, W / 2, 240, 620); glow.addColorStop(0, `rgba(${RGB},0.28)`); glow.addColorStop(1, `rgba(${RGB},0)`)
   ctx.fillStyle = glow; ctx.fillRect(0, 0, W, 900)
 
   // Cabeçalho
@@ -77,8 +90,8 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
   const row = (u: User, pos: number, y: number, h: number, hi: boolean, av: HTMLImageElement | null, big = false) => {
     const x = 70, w = W - 140, cy = y + h / 2
     rrect(ctx, x, y, w, h, 32)
-    ctx.fillStyle = hi ? 'rgba(242,179,61,0.16)' : 'rgba(255,255,255,0.05)'; ctx.fill()
-    ctx.lineWidth = 3; ctx.strokeStyle = hi ? 'rgba(242,179,61,0.75)' : 'rgba(255,255,255,0.08)'; ctx.stroke()
+    ctx.fillStyle = hi ? `rgba(${RGB},0.16)` : 'rgba(255,255,255,0.05)'; ctx.fill()
+    ctx.lineWidth = 3; ctx.strokeStyle = hi ? `rgba(${RGB},0.75)` : 'rgba(255,255,255,0.08)'; ctx.stroke()
     ctx.textAlign = 'center'; ctx.fillStyle = pos <= 3 ? AMBER : MUTED; ctx.font = `800 ${big ? 54 : 42}px ${DISPLAY}`
     ctx.fillText(pos === 1 ? '👑' : `${pos}º`, x + 64, cy + 16)
     const s = big ? 110 : 84
@@ -162,25 +175,45 @@ export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () =
   )
 }
 
-export function ShareRanking({ blob, url, onClose }: { blob: Blob; url: string; onClose: () => void }) {
+export function ShareRanking({ blob: blob0, url: url0, redraw, onClose }: { blob: Blob; url: string; redraw: (t: Theme) => Promise<Blob>; onClose: () => void }) {
+  const [theme, setTheme] = useState(THEMES[0].id)
+  const [img, setImg] = useState({ blob: blob0, url: url0 })
   const name = `beerrats-ranking-${new Date().toISOString().slice(0, 10)}.png`
   useEffect(() => {
-    // Fora do iPhone já baixa direto. No iPhone: segura na foto → "Adicionar às Fotos", ou Compartilhar → "Salvar Imagem".
-    if (!isIOS) { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
+    // Fora do iPhone já baixa direto. No iPhone: Compartilhar → "Salvar Imagem".
+    if (!isIOS) { const a = document.createElement('a'); a.href = url0; a.download = name; a.click() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const pick = (t: Theme) => {
+    if (t.id === theme) return
+    buzz(6); setTheme(t.id)
+    if (t.id === THEMES[0].id) { setImg({ blob: blob0, url: url0 }); return }
+    redraw(t).then((b) => setImg((old) => {
+      if (old.url !== url0) URL.revokeObjectURL(old.url)
+      return { blob: b, url: URL.createObjectURL(b) }
+    })).catch(() => {})
+  }
 
   const share = async () => {
     buzz(8)
-    const file = new File([blob], name, { type: 'image/png' })
+    const file = new File([img.blob], name, { type: 'image/png' })
     if (navigator.canShare?.({ files: [file] })) {
       try { await navigator.share({ files: [file], text: 'Olha quem tá bebendo mais no Beer Rats 🍺 beerrats.vercel.app' }) } catch { /* cancelou */ }
-    } else { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
+    } else { const a = document.createElement('a'); a.href = img.url; a.download = name; a.click() }
   }
 
   return (
     <motion.div className="rshare" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-      <motion.img className="rshare__img" src={url} alt="Meu ranking no Beer Rats"
+      <motion.img className="rshare__img" src={img.url} alt="Meu ranking no Beer Rats"
         initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.92, opacity: 0 }} transition={{ duration: 0.25, ease: [0.3, 0, 0.2, 1] }} />
+      <div className="rshare__colors" role="radiogroup" aria-label="Cor da foto">
+        {THEMES.map((t) => (
+          <button key={t.id} role="radio" aria-checked={theme === t.id} aria-label={t.name} className={theme === t.id ? 'is-on' : ''}
+            style={{ background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[2]})`, borderColor: t.accent }} onClick={() => pick(t)}>
+            <i style={{ background: t.accent }} />
+          </button>
+        ))}
+      </div>
       <div className="rshare__btns">
         <button className="btn rshare__back" onClick={() => { buzz(6); onClose() }}>Voltar</button>
         <button className="btn btn--primary" onClick={share}>Compartilhar 📤</button>

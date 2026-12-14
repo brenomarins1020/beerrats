@@ -5,7 +5,7 @@ import { buzz } from '../lib/haptics'
 import type { User } from '../lib/types'
 import { Avatar } from './Avatar'
 import { IconCamera, IconHeart, IconThumbUp, IconTrophy, IconUser } from './Icons'
-import { drawRanking } from './ShareRanking'
+import { THEMES, drawRanking } from './ShareRanking'
 
 // Pop-up de novidade pro app inteiro (aparece 1 vez por pessoa), em 2 partes:
 // 1) chegaram os comentários  2) compartilhar o ranking.
@@ -75,28 +75,34 @@ const DEMO_USERS: User[] = [
   posts: 3, quentes: quentes as number, geladas: 0, points: points as number, rank: i + 1,
 }))
 
-// Parte 2: dedinho entra no app → toca em Ranking → toca no botão verde → toca em Compartilhar
+// Parte 2 (rápida): dedinho entra no app → Ranking → botão verde → escolhe a cor → Compartilhar
 type Scene = 'arena' | 'ranking' | 'share' | 'sent'
-const STEPS: { at: number; finger: [number, number]; tap?: boolean; scene?: Scene }[] = [
-  { at: 0, finger: [50, 60], scene: 'arena' },
-  { at: 700, finger: [17, 93] },
-  { at: 1300, finger: [17, 93], tap: true, scene: 'ranking' },
-  { at: 2300, finger: [87, 17] },
-  { at: 2900, finger: [87, 17], tap: true, scene: 'share' },
-  { at: 4000, finger: [74, 91] },
-  { at: 4600, finger: [74, 91], tap: true, scene: 'sent' },
+const STEPS: { at: number; finger: [number, number]; tap?: boolean; scene?: Scene; pink?: boolean }[] = [
+  { at: 0, finger: [50, 60], scene: 'arena', pink: false },
+  { at: 350, finger: [17, 93] },
+  { at: 700, finger: [17, 93], tap: true, scene: 'ranking' },
+  { at: 1150, finger: [87, 17] },
+  { at: 1500, finger: [87, 17], tap: true, scene: 'share' },
+  { at: 1950, finger: [50, 83] },
+  { at: 2300, finger: [50, 83], tap: true, pink: true },
+  { at: 2850, finger: [74, 93] },
+  { at: 3200, finger: [74, 93], tap: true, scene: 'sent' },
 ]
-const LOOP = 6800
+const LOOP = 4600
 
 function DemoShare() {
   const [img, setImg] = useState('')
+  const [imgPink, setImgPink] = useState('')
+  const [pink, setPink] = useState(false)
   const [scene, setScene] = useState<Scene>('arena')
   const [finger, setFinger] = useState<[number, number]>([50, 60])
   const [tap, setTap] = useState(0)
   useEffect(() => {
-    let u = ''
-    drawRanking(DEMO_USERS, DEMO_USERS, null, 'd5').then((b) => { u = URL.createObjectURL(b); setImg(u) }).catch(() => {})
-    return () => { if (u) URL.revokeObjectURL(u) }
+    const urls: string[] = []
+    drawRanking(DEMO_USERS, DEMO_USERS, null, 'd5')
+      .then((b) => { urls.push(URL.createObjectURL(b)); setImg(urls[0]); return drawRanking(DEMO_USERS, DEMO_USERS, null, 'd5', THEMES[2]) })
+      .then((b) => { urls.push(URL.createObjectURL(b)); setImgPink(urls[1]) }).catch(() => {})
+    return () => urls.forEach((u) => URL.revokeObjectURL(u))
   }, [])
   useEffect(() => {
     let alive = true
@@ -107,6 +113,7 @@ function DemoShare() {
         setFinger(s.finger)
         if (s.tap) setTap((n) => n + 1)
         if (s.scene) setScene(s.scene)
+        if (s.pink !== undefined) setPink(s.pink)
       }, s.at)))
       timers.push(window.setTimeout(() => alive && run(), LOOP))
     }
@@ -126,14 +133,14 @@ function DemoShare() {
     <div className="ann2__demo ann2__demo--share">
       <AnimatePresence initial={false}>
         {scene === 'arena' && (
-          <motion.div key="arena" className="ann2__scene ann2__scene--arena" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          <motion.div key="arena" className="ann2__scene ann2__scene--arena" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             <img src="/rat-hero.jpg" alt="" />
             <p className="ann2__arena-q">E aí, tá <b className="txt-gelada">xoxa</b> ou <b className="txt-quente">no ponto</b>?</p>
             {nav('arena')}
           </motion.div>
         )}
         {scene === 'ranking' && (
-          <motion.div key="ranking" className="ann2__scene ann2__scene--ranking" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+          <motion.div key="ranking" className="ann2__scene ann2__scene--ranking" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
             <p className="ann2__rk-title">Ranking</p>
             <span className="ann2__rk-btn">{img && <img src={img} alt="" />}<small>Compartilhar</small></span>
             <div className="ann2__podium">
@@ -146,21 +153,23 @@ function DemoShare() {
           </motion.div>
         )}
         {(scene === 'share' || scene === 'sent') && (
-          <motion.div key="share" className="ann2__scene ann2__scene--share" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
-            {img && <img src={img} alt="" />}
+          <motion.div key="share" className="ann2__scene ann2__scene--share" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            {img && <img src={pink && imgPink ? imgPink : img} alt="" />}
+            <div className="ann2__colors">
+              {THEMES.map((t, i) => <i key={t.id} className={(pink ? i === 2 : i === 0) ? 'is-on' : ''} style={{ background: `linear-gradient(135deg, ${t.bg[0]}, ${t.bg[2]})`, borderColor: t.accent }} />)}
+            </div>
             <div className="ann2__share-btns"><span>Voltar</span><span className="is-go">Compartilhar</span></div>
             <AnimatePresence>
               {scene === 'sent' && (
-                <motion.div className="ann2__sheet-ios" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
-                  <p>Mandar pros amigos</p>
-                  <div>{['#25d366', '#e1306c', '#2aabee', '#8e8e93'].map((c) => <i key={c} style={{ background: c }} />)}</div>
+                <motion.div className="ann2__sent" style={{ x: "-50%", y: "-50%" }} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  Mandou pros amigos 🍻
                 </motion.div>
               )}
             </AnimatePresence>
           </motion.div>
         )}
       </AnimatePresence>
-      <motion.span className="ann2__finger" animate={{ left: `${finger[0]}%`, top: `${finger[1]}%` }} transition={{ duration: 0.55, ease: [0.4, 0, 0.2, 1] }}>
+      <motion.span className="ann2__finger" animate={{ left: `${finger[0]}%`, top: `${finger[1]}%` }} transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}>
         <motion.i key={tap} initial={tap ? { scale: 0.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.3 }} />
       </motion.span>
     </div>

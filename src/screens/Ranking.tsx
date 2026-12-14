@@ -11,7 +11,7 @@ import { buzz } from '../lib/haptics'
 import { timeAgo } from '../lib/time'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
-import { ShareRanking, ShareRankingCard, useRankingImage } from '../components/ShareRanking'
+import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
 import { PREVIEW_ARENA } from '../lib/preview'
 
 export function Ranking() {
@@ -78,7 +78,7 @@ export function Ranking() {
 
       {createPortal(
         <AnimatePresence>
-          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} onClose={() => setSharing(false)} />}
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, college, session?.user.id, t)} onClose={() => setSharing(false)} />}
         </AnimatePresence>,
         document.querySelector('.app') ?? document.body,
       )}
