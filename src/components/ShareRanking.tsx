@@ -181,7 +181,6 @@ export function ShareRanking({ blob, url, onClose }: { blob: Blob; url: string; 
     <motion.div className="rshare" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
       <motion.img className="rshare__img" src={url} alt="Meu ranking no Beer Rats"
         initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.92, opacity: 0 }} transition={{ duration: 0.25, ease: [0.3, 0, 0.2, 1] }} />
-      <p className="rshare__hint">{isIOS ? 'Segura na foto pra salvar na galeria 📲' : 'Foto salva ✅'}</p>
       <div className="rshare__btns">
         <button className="btn rshare__back" onClick={() => { buzz(6); onClose() }}>Voltar</button>
         <button className="btn btn--primary" onClick={share}>Compartilhar 📤</button>
