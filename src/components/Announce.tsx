@@ -2,70 +2,167 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
+import type { User } from '../lib/types'
 import { Avatar } from './Avatar'
-import { IconChat } from './Icons'
+import { IconCamera, IconHeart, IconThumbUp, IconTrophy, IconUser } from './Icons'
+import { drawRanking } from './ShareRanking'
 
-// Pop-up de novidade pro app inteiro (aparece 1 vez por pessoa).
+// Pop-up de novidade pro app inteiro (aparece 1 vez por pessoa), em 2 partes:
+// 1) chegaram os comentários  2) compartilhar o ranking.
 // LIVE = false: só aparece no link de preview (?preview=comentarios), abrindo no perfil.
 const LIVE = false
 const ID = 'comentarios'
 const seenKey = (u: string) => `br_announce_${ID}_${u}`
 
 const EXAMPLES = [
-  { user: 'ratao', text: 'Isso aí é água com gás né 😂' },
-  { user: 'ceva_gelada', text: 'Quarta-feira e já tá assim?' },
-  { user: 'bebum', text: 'Me chama na próxima 🍺' },
-  { user: 'xoxinha', text: 'Copo americano raiz 👏' },
-  { user: 'rata_de_bar', text: 'Essa tá mais quente que o sol' },
-  { user: 'pinguço', text: 'Saideira é a décima, né?' },
+  { user: 'ratao', college: 'Unicamp', q: 23, text: 'Isso aí é água com gás né 😂', likes: 41 },
+  { user: 'ceva_gelada', college: 'USP', q: 12, text: 'Quarta-feira e já tá assim?', likes: 17 },
+  { user: 'bebum', college: 'PUC-Campinas', q: 7, text: 'Copo americano raiz 👏', likes: 9 },
+  { user: 'xoxinha', college: 'Unicamp', q: 3, text: 'Primeira do dia ou décima?', likes: 4 },
+  { user: 'pinguço', college: 'Mackenzie', q: 15, text: 'Saideira é a décima, né?', likes: 2 },
 ]
 
-// Foto de exemplo com gente comentando "ao vivo": digita na barrinha e o comentário sobe pros balões
-function DemoPhoto() {
-  const [shown, setShown] = useState([{ ...EXAMPLES[0], k: 0 }])
-  const [typing, setTyping] = useState('')
-  const [who, setWho] = useState('')
+// Parte 1: mini tela de comentários (foto pequena em cima, lista igual a da Arena), com comentário novo entrando
+function DemoComments() {
+  const [list, setList] = useState(() => EXAMPLES.slice(0, 3).map((c, k) => ({ ...c, k, liked: false })))
   useEffect(() => {
-    let i = 1, alive = true
-    const timers: number[] = []
-    const later = (ms: number, f: () => void) => timers.push(window.setTimeout(() => alive && f(), ms))
-    const cycle = () => {
-      const ex = EXAMPLES[i % EXAMPLES.length], k = i++
-      setWho(ex.user)
-      const chars = [...ex.text]
-      chars.forEach((_, n) => later(500 + n * 45, () => setTyping(chars.slice(0, n + 1).join(''))))
-      const sent = 500 + chars.length * 45 + 350
-      later(sent, () => { setTyping(''); setWho(''); setShown((l) => [...l, { ...ex, k }].slice(-3)) })
-      later(sent + 1500, cycle)
+    let i = 3, alive = true
+    const tick = () => {
+      if (!alive) return
+      setList((l) => {
+        const ex = EXAMPLES[i % EXAMPLES.length], k = i++
+        return [{ ...ex, k, likes: 0, liked: false }, ...l].slice(0, 3)
+      })
+      window.setTimeout(() => alive && setList((l) => l.map((c, n) => (n === 1 ? { ...c, likes: c.likes + 1, liked: true } : c))), 1100)
     }
-    later(700, cycle)
-    return () => { alive = false; timers.forEach(clearTimeout) }
+    const t = window.setInterval(tick, 2600)
+    return () => { alive = false; clearInterval(t) }
   }, [])
-  const total = shown[shown.length - 1].k + 1
   return (
-    <div className="announce__photo">
-      <img src="/rat-hero.jpg" alt="" />
-      <div className="announce__shade" />
-      <span className="card__slot announce__slot">🍻 HAPPY HOUR · 18:47</span>
-      <div className="announce__bubbles">
+    <div className="ann2__demo ann2__demo--comments">
+      <div className="ann2__photo"><img src="/rat-hero.jpg" alt="" /></div>
+      <div className="ann2__sheet">
+        <p className="ann2__sheet-title">Comentários</p>
         <AnimatePresence initial={false}>
-          {shown.map((c) => (
-            <motion.div key={c.k} layout="position"
-              initial={{ opacity: 0, y: 70, scale: 1.05 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -16 }}
-              transition={{ duration: 0.45, ease: 'easeOut' }}>
-              <div className="floaty__in">
-                <Avatar url={null} name={c.user} size={20} />
-                <p><b>@{c.user}</b> {c.text}</p>
+          {list.map((c) => (
+            <motion.div key={c.k} layout="position" className="ann2__row"
+              initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.35, ease: 'easeOut' }}>
+              <Avatar url={null} name={c.user} size={24} />
+              <div className="ann2__row-body">
+                <p className="ann2__meta"><b>@{c.user}</b> · {c.college} · <span className="txt-quente">{c.q} <IconThumbUp size={9} color="currentColor" fill="none" /></span></p>
+                <p className="ann2__text">{c.text}</p>
               </div>
+              <span className={`ann2__heart ${c.liked ? 'is-on' : ''}`}>
+                <motion.span key={c.likes} initial={c.liked ? { scale: 1.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.35 }} style={{ display: 'inline-flex' }}>
+                  <IconHeart size={13} filled={c.liked} />
+                </motion.span>
+                <small>{c.likes}</small>
+              </span>
             </motion.div>
           ))}
         </AnimatePresence>
+        <div className="ann2__compose">Comenta aí…</div>
       </div>
-      <span className="announce__chat"><IconChat size={20} /><span className="card__chat-n">{total}</span></span>
-      <div className={`announce__typing ${who ? 'is-on' : ''}`}>
-        <Avatar url={null} name={who || 'a'} size={22} />
-        <span>{typing}<i className="announce__caret" /></span>
-      </div>
+    </div>
+  )
+}
+
+const DEMO_USERS: User[] = [
+  ['ratao', 'USP', 120.5, 23], ['ceva_gelada', 'PUC-Campinas', 88, 12], ['bebum', 'Unicamp', 40, 7],
+  ['xoxinha', 'Mackenzie', 22.1, 3], ['pinguço', 'USP', 10, 1], ['voce', 'Unicamp', 5, 4],
+].map(([username, college, points, quentes], i) => ({
+  id: `d${i}`, username: username as string, college: college as string, avatar_url: null, cover: 'rat', created_at: '',
+  posts: 3, quentes: quentes as number, geladas: 0, points: points as number, rank: i + 1,
+}))
+
+// Parte 2: dedinho entra no app → toca em Ranking → toca no botão verde → toca em Compartilhar
+type Scene = 'arena' | 'ranking' | 'share' | 'sent'
+const STEPS: { at: number; finger: [number, number]; tap?: boolean; scene?: Scene }[] = [
+  { at: 0, finger: [50, 60], scene: 'arena' },
+  { at: 700, finger: [17, 93] },
+  { at: 1300, finger: [17, 93], tap: true, scene: 'ranking' },
+  { at: 2300, finger: [87, 17] },
+  { at: 2900, finger: [87, 17], tap: true, scene: 'share' },
+  { at: 4000, finger: [74, 91] },
+  { at: 4600, finger: [74, 91], tap: true, scene: 'sent' },
+]
+const LOOP = 6800
+
+function DemoShare() {
+  const [img, setImg] = useState('')
+  const [scene, setScene] = useState<Scene>('arena')
+  const [finger, setFinger] = useState<[number, number]>([50, 60])
+  const [tap, setTap] = useState(0)
+  useEffect(() => {
+    let u = ''
+    drawRanking(DEMO_USERS, DEMO_USERS, null, 'd5').then((b) => { u = URL.createObjectURL(b); setImg(u) }).catch(() => {})
+    return () => { if (u) URL.revokeObjectURL(u) }
+  }, [])
+  useEffect(() => {
+    let alive = true
+    const timers: number[] = []
+    const run = () => {
+      STEPS.forEach((s) => timers.push(window.setTimeout(() => {
+        if (!alive) return
+        setFinger(s.finger)
+        if (s.tap) setTap((n) => n + 1)
+        if (s.scene) setScene(s.scene)
+      }, s.at)))
+      timers.push(window.setTimeout(() => alive && run(), LOOP))
+    }
+    run()
+    return () => { alive = false; timers.forEach(clearTimeout) }
+  }, [])
+
+  const nav = (on: 'ranking' | 'arena') => (
+    <div className="ann2__nav">
+      <span className={on === 'ranking' ? 'is-on' : ''}><IconTrophy size={13} />Ranking</span>
+      <span className={on === 'arena' ? 'is-on' : ''}><IconCamera size={13} />Postar</span>
+      <span><IconUser size={13} />Perfil</span>
+    </div>
+  )
+
+  return (
+    <div className="ann2__demo ann2__demo--share">
+      <AnimatePresence initial={false}>
+        {scene === 'arena' && (
+          <motion.div key="arena" className="ann2__scene ann2__scene--arena" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+            <img src="/rat-hero.jpg" alt="" />
+            <p className="ann2__arena-q">E aí, tá <b className="txt-gelada">xoxa</b> ou <b className="txt-quente">no ponto</b>?</p>
+            {nav('arena')}
+          </motion.div>
+        )}
+        {scene === 'ranking' && (
+          <motion.div key="ranking" className="ann2__scene ann2__scene--ranking" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+            <p className="ann2__rk-title">Ranking</p>
+            <span className="ann2__rk-btn">{img && <img src={img} alt="" />}<small>Compartilhar</small></span>
+            <div className="ann2__podium">
+              {[1, 0, 2].map((i) => <span key={i} className={`p${i}`}><Avatar url={null} name={DEMO_USERS[i].username} size={i === 0 ? 30 : 24} /><i /></span>)}
+            </div>
+            {DEMO_USERS.slice(3, 6).map((u, k) => (
+              <div key={u.id} className={`ann2__rk-row ${u.id === 'd5' ? 'is-me' : ''}`}><b>{k + 4}º</b><Avatar url={null} name={u.username} size={16} /><span>@{u.username}</span><em>{u.points}</em></div>
+            ))}
+            {nav('ranking')}
+          </motion.div>
+        )}
+        {(scene === 'share' || scene === 'sent') && (
+          <motion.div key="share" className="ann2__scene ann2__scene--share" initial={{ opacity: 0, scale: 0.94 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.3 }}>
+            {img && <img src={img} alt="" />}
+            <div className="ann2__share-btns"><span>Voltar</span><span className="is-go">Compartilhar</span></div>
+            <AnimatePresence>
+              {scene === 'sent' && (
+                <motion.div className="ann2__sheet-ios" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 34 }}>
+                  <p>Mandar pros amigos</p>
+                  <div>{['#25d366', '#e1306c', '#2aabee', '#8e8e93'].map((c) => <i key={c} style={{ background: c }} />)}</div>
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.span className="ann2__finger" animate={{ left: `${finger[0]}%`, top: `${finger[1]}%` }} transition={{ duration: 0.55, ease: [0.4, 0, 0.2, 1] }}>
+        <motion.i key={tap} initial={tap ? { scale: 0.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.3 }} />
+      </motion.span>
     </div>
   )
 }
@@ -78,38 +175,46 @@ export function Announce() {
   const preview = isAnnouncePreview()
   const [open, setOpen] = useState(() =>
     !!user && (preview || (LIVE && !localStorage.getItem(seenKey(user)) && !!localStorage.getItem(`br_tour_${user}`))))
+  const [page, setPage] = useState(0)
 
   useEffect(() => { if (preview) setTab('profile') }, []) // eslint-disable-line react-hooks/exhaustive-deps
   if (!open) return null
 
-  const close = (go?: boolean) => {
+  const close = (go?: 'ranking') => {
     buzz(8)
     if (!preview) localStorage.setItem(seenKey(user), '1')
     else history.replaceState(null, '', location.pathname)
     setOpen(false)
-    if (go) setTab('arena')
+    if (go) setTab(go)
   }
 
   return (
     <motion.div className="announce" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} onClick={() => close()}>
-      <motion.div className="announce__card" onClick={(e) => e.stopPropagation()}
+      <motion.div className="announce__card ann2" onClick={(e) => e.stopPropagation()}
         initial={{ y: 30, scale: 0.94 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
         {preview && <span className="announce__tag">PREVIEW · só você está vendo</span>}
-        <DemoPhoto />
-        <div className="announce__body">
-          <h2>Chegaram os comentários 💬</h2>
-          <p>Pronto, agora você pode encher o saco do seu amigo comentando.</p>
-          <p className="announce__hint">Toca no 💬 em qualquer foto da Arena.</p>
-          <div className="announce__extra">
-            <span className="announce__mini"><img src="/rat-square.jpg" alt="" /></span>
-            <div>
-              <strong>E tem mais: compartilha seu ranking 📸</strong>
-              <p>Toca no botão verde no canto do Ranking e manda pros amigos quem tá bebendo mais.</p>
-            </div>
-          </div>
-          <motion.button className="btn btn--primary btn--block" whileTap={{ scale: 0.97 }} onClick={() => close(true)}>Bora comentar 🍺</motion.button>
-          <button className="announce__later" onClick={() => close()}>Agora não</button>
-        </div>
+        <AnimatePresence mode="wait" initial={false}>
+          {page === 0 ? (
+            <motion.div key="p0" initial={{ opacity: 0, x: -30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.22 }}>
+              <DemoComments />
+              <div className="ann2__body">
+                <h2>Chegaram os comentários 💬</h2>
+                <p>Toca no 💬 de qualquer foto da Arena.</p>
+                <motion.button className="btn btn--block ann2__next" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setPage(1) }}>Próximo</motion.button>
+              </div>
+            </motion.div>
+          ) : (
+            <motion.div key="p1" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: 30 }} transition={{ duration: 0.22 }}>
+              <DemoShare />
+              <div className="ann2__body">
+                <h2>Compartilha seu ranking 📸</h2>
+                <p>No Ranking, toca no botão verde do canto.</p>
+                <motion.button className="btn btn--block ann2__next" whileTap={{ scale: 0.97 }} onClick={() => close('ranking')}>Bora 🍺</motion.button>
+              </div>
+            </motion.div>
+          )}
+        </AnimatePresence>
+        <div className="ann2__dots"><i className={page === 0 ? 'is-on' : ''} /><i className={page === 1 ? 'is-on' : ''} /></div>
       </motion.div>
     </motion.div>
   )
