@@ -12,7 +12,6 @@ import { timeAgo } from '../lib/time'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
-import { PREVIEW_ARENA } from '../lib/preview'
 
 export function Ranking() {
   const { session, refreshKey, openProfile, tab, comments, dismissComment, refreshComments, toast } = useStore()
@@ -54,7 +53,7 @@ export function Ranking() {
             </button>
   )
 
-  const rimg = useRankingImage(PREVIEW_ARENA && tab === 'ranking', users, shown, college, session?.user.id)
+  const rimg = useRankingImage(tab === 'ranking', users, shown, college, session?.user.id)
 
   const podium = shown.slice(0, 3)
   const rest = shown.slice(3)
@@ -62,13 +61,12 @@ export function Ranking() {
   return (
     <div className="screen screen--scroll ranking">
       <header className="ranking__head">
-        {PREVIEW_ARENA && shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
+        {shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
         <div className="ranking__title">
           <h1>Ranking</h1>
-          {!PREVIEW_ARENA && filterBtn}
         </div>
         <p>{college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
-        {PREVIEW_ARENA && (
+        {(
           <>
             {filterBtn && <div className="ranking__bar">{filterBtn}</div>}
 

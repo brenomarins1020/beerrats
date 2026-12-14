@@ -3,7 +3,6 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
-import { PREVIEW_ARENA } from '../lib/preview'
 
 // Horários de postar (Brasília) e contagem regressiva pro próximo
 export const SLOTS = [
@@ -94,7 +93,7 @@ export function PostTimer({ photo, compact }: { photo?: { id: string; at: string
       </div>
       <p className="ptimer__text">
         {open
-          ? <>{PREVIEW_ARENA ? 'Você pode postar agora!' : 'Pode postar agora!'} 📸 Acaba em <b>{clock(left)}</b></>
+          ? <>Você pode postar agora! 📸 Acaba em <b>{clock(left)}</b></>
           : <>Próxima foto liberada em <b>{clock(left)}</b></>}
       </p>
     </button>

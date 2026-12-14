@@ -49,8 +49,10 @@ const DEMO_COMMENTS: PostComment[] = ex([
   ['leaozinho', 'Bora marcar sexta', 'Unicamp', 9, 1, 3],
   ['zé_ceva', 'Vou dar no ponto só pela coragem', 'Fatec', 4, 0, 1],
 ])
-// Comentários estilo Instagram: por enquanto só na preview
-const WHEEL = DEMO
+// Arena nova (comentários estilo Instagram, info no topo, voto só no clique): liberada pra todo mundo.
+// DEMO (?preview=arena) só coloca as fotos/comentários de exemplo.
+const NEW = true
+const WHEEL = NEW
 const DEMO_NEW: Post = {
   id: 'demo-2', image_url: '/rat-square.jpg', caption: 'Chegou a nova! 🍻', created_at: '2026-12-14T23:12:00Z',
   author: { id: 'demo-u2', username: 'ratazana', college: 'USP', avatar_url: '/rat-square.jpg' },
@@ -195,13 +197,13 @@ export function Arena() {
   const queueIds = useRef(new Set<string>())
   useEffect(() => { queueIds.current = new Set((queue ?? []).map((p) => p.id)) }, [queue])
   useEffect(() => {
-    if (!DEMO || !session) return
+    if (!session) return
     const check = () => api.arena(session.token, 15).then((d) => {
       if (Array.isArray(d) && d.some((p) => !voted.current.has(p.id) && !queueIds.current.has(p.id))) setHasNew(true)
     }).catch(() => {})
     const i = setInterval(check, 20000)
     // na preview, simula uma foto nova chegando depois de uns segundos
-    const t = setTimeout(() => { demoNew.current = true; setHasNew(true) }, 6000)
+    const t = DEMO ? setTimeout(() => { demoNew.current = true; setHasNew(true) }, 6000) : undefined
     return () => { clearInterval(i); clearTimeout(t) }
   }, [session])
   useEffect(() => {
@@ -223,7 +225,7 @@ export function Arena() {
   return (
     <div className="screen arena" ref={arenaRef}>
       <header className="arena__head">
-        {DEMO ? (
+        {NEW ? (
           <>
             <p>E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <b className="txt-quente">no ponto</b>?</p>
             <a className="share-btn share-btn--side" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
@@ -244,21 +246,19 @@ export function Arena() {
             <IconRefresh size={19} />
           </motion.button>
           <AnimatePresence>
-            {DEMO && hasNew && !reloading && (
+            {hasNew && !reloading && (
               <motion.span className="reload-new" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }}>!</motion.span>
             )}
           </AnimatePresence>
         </span>
       </header>
 
-      {!DEMO && <PostTimer />}
-
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
         {queue === null ? (
           <Spinner />
         ) : queue.length === 0 ? (
-          DEMO ? (
+          NEW ? (
             <div className="arena__done">
               <img src="/rat-square.jpg" alt="" />
               <h3>Você zerou o bar 🍻</h3>
@@ -275,7 +275,7 @@ export function Arena() {
         )}
       </div>
 
-      <div className={`arena__actions ${DEMO ? "arena__actions--corners" : ""} ${DEMO && queue && !queue.length ? "is-gone" : ""}`}>
+      <div className={`arena__actions arena__actions--corners ${queue && !queue.length ? "is-gone" : ""}`}>
         <motion.button className="vote vote--xoxa" onClick={() => vote('xoxa')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="Xoxa" animate={bounceL}>
           <IconThumbDown size={36} />
           <span>Xoxa</span>
@@ -322,7 +322,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
         </div>
       </div>
       {post.caption && <p>{post.caption}</p>}
-      {DEMO && <span className="card__time">{slot.time.replace(':', 'h')}</span>}
+      {NEW && <span className="card__time">{slot.time.replace(':', 'h')}</span>}
     </>
   )
   const x = useMotionValue(0)
@@ -342,7 +342,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
     <motion.div
       className="card"
       style={{ x, rotate, zIndex: 10 - depth }}
-      drag={top && !DEMO ? 'x' : false}
+      drag={top && !NEW ? 'x' : false}
       dragElastic={0.9}
       dragMomentum={false}
       onDragEnd={onDragEnd}
@@ -385,10 +385,10 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
               ))}
             </div>
           )}
-        {!DEMO && <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>}
-        {!DEMO && author}
+        {!NEW && <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>}
+        {!NEW && author}
       </div>
-      {DEMO && <div className="card__top">{author}</div>}
+      {NEW && <div className="card__top">{author}</div>}
     </motion.div>
   )
 }

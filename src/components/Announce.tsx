@@ -9,8 +9,8 @@ import { THEMES, drawRanking } from './ShareRanking'
 
 // Pop-up de novidade pro app inteiro (aparece 1 vez por pessoa), em 2 partes:
 // 1) chegaram os comentários  2) compartilhar o ranking.
-// LIVE = false: só aparece no link de preview (?preview=comentarios), abrindo no perfil.
-const LIVE = false
+// No ar pra todo mundo (1 vez por pessoa). O link ?preview=comentarios mostra de novo, abrindo no perfil.
+const LIVE = true
 const ID = 'comentarios'
 const seenKey = (u: string) => `br_announce_${ID}_${u}`
 
