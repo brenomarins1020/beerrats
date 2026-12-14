@@ -2,6 +2,7 @@ import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue,
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
+import { PREVIEW_ARENA } from '../lib/preview'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
@@ -26,7 +27,7 @@ const preload = (url: string) => {
 }
 
 // Preview (?preview=arena): uma foto de exemplo com 3 comentários, só na tela de quem abriu o link
-const DEMO = new URLSearchParams(location.search).get('preview') === 'arena'
+const DEMO = PREVIEW_ARENA
 const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString()
 const DEMO_POST: Post = {
   id: 'demo-1', image_url: '/rat-hero.jpg', caption: 'Só uma pra relaxar 🍺', created_at: '2026-12-14T21:47:00Z',
@@ -44,6 +45,11 @@ const DEMO_MORE: PostComment[] = [
 ].map(([u, b], i) => ({ id: 'dm' + i, body: b, created_at: ago(60 - i * 8), author: { id: 'dm' + i, username: u, avatar_url: null } }))
 // Roleta de comentários: por enquanto só na preview
 const WHEEL = DEMO
+const DEMO_NEW: Post = {
+  id: 'demo-2', image_url: '/rat-square.jpg', caption: 'Chegou a nova! 🍻', created_at: '2026-12-14T23:12:00Z',
+  author: { id: 'demo-u2', username: 'ratazana', college: 'USP', avatar_url: '/rat-square.jpg' },
+  quentes: 0, geladas: 0, my_vote: null,
+}
 const isDemo = (id: string) => id.startsWith('demo')
 
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
@@ -52,6 +58,8 @@ const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 export function Arena() {
   const { session, toast, refreshKey, tab, setArenaCount, refreshArenaCount, refreshComments, bump } = useStore()
   const [reloading, setReloading] = useState(false)
+  const [hasNew, setHasNew] = useState(false)
+  const demoNew = useRef(false)
   const [queue, setQueue] = useState<Post[] | null>(null)
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
@@ -138,6 +146,8 @@ export function Arena() {
       data.forEach((p) => preload(p.image_url))
       await wait
       setQueue(data.filter((d) => !voted.current.has(d.id)))
+      if (DEMO && demoNew.current) { demoNew.current = false; setQueue((q) => [DEMO_NEW, ...(q ?? [])]) }
+      setHasNew(false)
       refreshArenaCount(); refreshComments(); bump()
     } catch (e) {
       await wait
@@ -161,6 +171,19 @@ export function Arena() {
   }
 
   const topId = queue?.[0]?.id
+  // Tem foto nova que ainda não apareceu? Mostra a bolinha "!" no recarregar
+  const queueIds = useRef(new Set<string>())
+  useEffect(() => { queueIds.current = new Set((queue ?? []).map((p) => p.id)) }, [queue])
+  useEffect(() => {
+    if (!DEMO || !session) return
+    const check = () => api.arena(session.token, 15).then((d) => {
+      if (Array.isArray(d) && d.some((p) => !voted.current.has(p.id) && !queueIds.current.has(p.id))) setHasNew(true)
+    }).catch(() => {})
+    const i = setInterval(check, 20000)
+    // na preview, simula uma foto nova chegando depois de uns segundos
+    const t = setTimeout(() => { demoNew.current = true; setHasNew(true) }, 6000)
+    return () => { clearInterval(i); clearTimeout(t) }
+  }, [session])
   useEffect(() => {
     if (!session || !topId || cmap[topId] || isDemo(topId)) return
     api.postComments(session.token, topId)
@@ -180,16 +203,32 @@ export function Arena() {
   return (
     <div className="screen arena" ref={arenaRef}>
       <header className="arena__head">
-        <p>
-          E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <span className="nowrap"><b className="txt-quente">no ponto</b>?<a className="share-btn" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
-            <IconShare size={18} />
-          </a></span>
-        </p>
-        <motion.button className="reload-btn" onClick={reload} aria-label="Recarregar" disabled={reloading}
-          animate={reloading ? { rotate: 360 } : { rotate: 0 }}
-          transition={reloading ? { duration: 0.7, ease: 'linear', repeat: Infinity } : { duration: 0 }}>
-          <IconRefresh size={19} />
-        </motion.button>
+        {DEMO ? (
+          <>
+            <p>E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <b className="txt-quente">no ponto</b>?</p>
+            <a className="share-btn share-btn--side" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
+              <IconShare size={18} />
+            </a>
+          </>
+        ) : (
+          <p>
+            E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <span className="nowrap"><b className="txt-quente">no ponto</b>?<a className="share-btn" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
+              <IconShare size={18} />
+            </a></span>
+          </p>
+        )}
+        <span className="reload-wrap">
+          <motion.button className="reload-btn" onClick={reload} aria-label="Recarregar" disabled={reloading}
+            animate={reloading ? { rotate: 360 } : { rotate: 0 }}
+            transition={reloading ? { duration: 0.7, ease: 'linear', repeat: Infinity } : { duration: 0 }}>
+            <IconRefresh size={19} />
+          </motion.button>
+          <AnimatePresence>
+            {DEMO && hasNew && !reloading && (
+              <motion.span className="reload-new" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 500, damping: 22 }}>!</motion.span>
+            )}
+          </AnimatePresence>
+        </span>
       </header>
 
       <PostTimer />
