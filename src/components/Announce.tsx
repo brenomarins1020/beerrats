@@ -1,4 +1,4 @@
-import { motion } from 'framer-motion'
+import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
@@ -15,7 +15,60 @@ const EXAMPLES = [
   { user: 'ratao', text: 'Isso aí é água com gás né 😂' },
   { user: 'ceva_gelada', text: 'Quarta-feira e já tá assim?' },
   { user: 'bebum', text: 'Me chama na próxima 🍺' },
+  { user: 'xoxinha', text: 'Copo americano raiz 👏' },
+  { user: 'rata_de_bar', text: 'Essa tá mais quente que o sol' },
+  { user: 'pinguço', text: 'Saideira é a décima, né?' },
 ]
+
+// Foto de exemplo com gente comentando "ao vivo": digita na barrinha e o comentário sobe pros balões
+function DemoPhoto() {
+  const [shown, setShown] = useState([{ ...EXAMPLES[0], k: 0 }])
+  const [typing, setTyping] = useState('')
+  const [who, setWho] = useState('')
+  useEffect(() => {
+    let i = 1, alive = true
+    const timers: number[] = []
+    const later = (ms: number, f: () => void) => timers.push(window.setTimeout(() => alive && f(), ms))
+    const cycle = () => {
+      const ex = EXAMPLES[i % EXAMPLES.length], k = i++
+      setWho(ex.user)
+      const chars = [...ex.text]
+      chars.forEach((_, n) => later(500 + n * 45, () => setTyping(chars.slice(0, n + 1).join(''))))
+      const sent = 500 + chars.length * 45 + 350
+      later(sent, () => { setTyping(''); setWho(''); setShown((l) => [...l, { ...ex, k }].slice(-3)) })
+      later(sent + 1500, cycle)
+    }
+    later(700, cycle)
+    return () => { alive = false; timers.forEach(clearTimeout) }
+  }, [])
+  const total = shown[shown.length - 1].k + 1
+  return (
+    <div className="announce__photo">
+      <img src="/rat-hero.jpg" alt="" />
+      <div className="announce__shade" />
+      <span className="card__slot announce__slot">🍻 HAPPY HOUR · 18:47</span>
+      <div className="announce__bubbles">
+        <AnimatePresence initial={false}>
+          {shown.map((c) => (
+            <motion.div key={c.k} layout="position"
+              initial={{ opacity: 0, y: 70, scale: 1.05 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -16 }}
+              transition={{ duration: 0.45, ease: 'easeOut' }}>
+              <div className="floaty__in">
+                <Avatar url={null} name={c.user} size={20} />
+                <p><b>@{c.user}</b> {c.text}</p>
+              </div>
+            </motion.div>
+          ))}
+        </AnimatePresence>
+      </div>
+      <span className="announce__chat"><IconChat size={20} /><span className="card__chat-n">{total}</span></span>
+      <div className={`announce__typing ${who ? 'is-on' : ''}`}>
+        <Avatar url={null} name={who || 'a'} size={22} />
+        <span>{typing}<i className="announce__caret" /></span>
+      </div>
+    </div>
+  )
+}
 
 export const isAnnouncePreview = () => new URLSearchParams(location.search).get('preview') === ID
 
@@ -42,22 +95,7 @@ export function Announce() {
       <motion.div className="announce__card" onClick={(e) => e.stopPropagation()}
         initial={{ y: 30, scale: 0.94 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
         {preview && <span className="announce__tag">PREVIEW · só você está vendo</span>}
-        <div className="announce__photo">
-          <img src="/rat-hero.jpg" alt="" />
-          <div className="announce__shade" />
-          <span className="card__slot announce__slot">🍻 HAPPY HOUR · 18:47</span>
-          <div className="announce__bubbles">
-            {EXAMPLES.map((c, i) => (
-              <motion.div key={c.user} initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.35 + i * 0.45, duration: 0.35, ease: 'easeOut' }}>
-                <motion.div className="floaty__in" animate={{ y: [0, -4, 0] }} transition={{ duration: 3 + i * 0.4, repeat: Infinity, ease: 'easeInOut', delay: 1.5 + i * 0.3 }}>
-                  <Avatar url={null} name={c.user} size={20} />
-                  <p><b>@{c.user}</b> {c.text}</p>
-                </motion.div>
-              </motion.div>
-            ))}
-          </div>
-          <span className="announce__chat"><IconChat size={20} /></span>
-        </div>
+        <DemoPhoto />
         <div className="announce__body">
           <h2>Chegaram os comentários 💬</h2>
           <p>Pronto, agora você pode encher o saco do seu amigo comentando.</p>
