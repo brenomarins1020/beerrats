@@ -54,7 +54,9 @@ function fit(ctx: CanvasRenderingContext2D, t: string, max: number) {
 export async function drawRanking(all: User[], shown: User[], college: string | null, meId?: string) {
   await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
   const top = shown.slice(0, 5)
-  const [rat, ...avs] = await Promise.all([loadImg('/rat-square.jpg'), ...top.map((u) => (u.avatar_url ? loadImg(u.avatar_url) : Promise.resolve(null)))])
+  const me = meId ? all.find((u) => u.id === meId) : undefined
+  const [rat, myAv, ...avs] = await Promise.all([loadImg('/rat-square.jpg'), me?.avatar_url ? loadImg(me.avatar_url) : Promise.resolve(null),
+    ...top.map((u) => (u.avatar_url ? loadImg(u.avatar_url) : Promise.resolve(null)))])
 
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const ctx = c.getContext('2d')!
@@ -65,69 +67,67 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
 
   // Cabeçalho
   ctx.textAlign = 'center'; ctx.textBaseline = 'alphabetic'
-  if (rat) { ctx.save(); rrect(ctx, W / 2 - 90, 110, 180, 180, 48); ctx.clip(); cover(ctx, rat, W / 2 - 90, 110, 180); ctx.restore(); rrect(ctx, W / 2 - 90, 110, 180, 180, 48); ctx.lineWidth = 8; ctx.strokeStyle = AMBER; ctx.stroke() }
-  ctx.fillStyle = AMBER; ctx.font = `800 92px ${DISPLAY}`; ctx.fillText('BEER RATS', W / 2, 400)
-  ctx.fillStyle = TEXT; ctx.font = `700 50px ${DISPLAY}`
-  ctx.fillText(fit(ctx, college ? `Quem bebe mais na ${college} 🍺` : 'Quem tá bebendo mais 🍺', W - 120), W / 2, 478)
-  ctx.fillStyle = MUTED; ctx.font = '600 32px Inter'
-  ctx.fillText(new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), W / 2, 530)
+  if (rat) { ctx.save(); rrect(ctx, W / 2 - 70, 70, 140, 140, 38); ctx.clip(); cover(ctx, rat, W / 2 - 70, 70, 140); ctx.restore(); rrect(ctx, W / 2 - 70, 70, 140, 140, 38); ctx.lineWidth = 7; ctx.strokeStyle = AMBER; ctx.stroke() }
+  ctx.fillStyle = AMBER; ctx.font = `800 80px ${DISPLAY}`; ctx.fillText('BEER RATS', W / 2, 300)
+  ctx.fillStyle = MUTED; ctx.font = '600 30px Inter'
+  ctx.fillText(new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), W / 2, 350)
 
-  // Top 5
-  let y = 600
-  top.forEach((u, i) => {
-    const h = i === 0 ? 170 : 136, x = 70, w = W - 140
-    rrect(ctx, x, y, w, h, 34)
-    ctx.fillStyle = i === 0 ? 'rgba(242,179,61,0.16)' : 'rgba(255,255,255,0.05)'; ctx.fill()
-    ctx.lineWidth = 3; ctx.strokeStyle = i === 0 ? 'rgba(242,179,61,0.7)' : 'rgba(255,255,255,0.08)'; ctx.stroke()
-    const cy = y + h / 2
-    ctx.textAlign = 'center'; ctx.fillStyle = i < 3 ? AMBER : MUTED; ctx.font = `800 ${i === 0 ? 58 : 46}px ${DISPLAY}`
-    ctx.fillText(i === 0 ? '👑' : `${i + 1}º`, x + 62, cy + 17)
-    const s = i === 0 ? 116 : 92
-    circle(ctx, avs[i], u.username, x + 118, cy - s / 2, s, i === 0 ? AMBER : 'rgba(255,255,255,0.25)')
-    const tx = x + 118 + s + 28
-    ctx.textAlign = 'right'; ctx.fillStyle = AMBER; ctx.font = `800 ${i === 0 ? 54 : 46}px ${DISPLAY}`
-    const pts = fmtPts(u.points); ctx.fillText(pts, x + w - 76, cy + (i === 0 ? 4 : 2))
+  const label = (t: string, y: number) => { ctx.textAlign = 'left'; ctx.fillStyle = MUTED; ctx.font = '800 28px Inter'; ctx.fillText(t.toUpperCase(), 76, y) }
+  // Uma linha do ranking (posição, foto, nome, faculdade, pontos e joinhas)
+  const row = (u: User, pos: number, y: number, h: number, hi: boolean, av: HTMLImageElement | null, big = false) => {
+    const x = 70, w = W - 140, cy = y + h / 2
+    rrect(ctx, x, y, w, h, 32)
+    ctx.fillStyle = hi ? 'rgba(242,179,61,0.16)' : 'rgba(255,255,255,0.05)'; ctx.fill()
+    ctx.lineWidth = 3; ctx.strokeStyle = hi ? 'rgba(242,179,61,0.75)' : 'rgba(255,255,255,0.08)'; ctx.stroke()
+    ctx.textAlign = 'center'; ctx.fillStyle = pos <= 3 ? AMBER : MUTED; ctx.font = `800 ${big ? 54 : 42}px ${DISPLAY}`
+    ctx.fillText(pos === 1 ? '👑' : `${pos}º`, x + 64, cy + 16)
+    const s = big ? 110 : 84
+    circle(ctx, av, u.username, x + 122, cy - s / 2, s, hi ? AMBER : 'rgba(255,255,255,0.25)')
+    const tx = x + 122 + s + 26
+    ctx.textAlign = 'right'; ctx.fillStyle = AMBER; ctx.font = `800 ${big ? 54 : 44}px ${DISPLAY}`
+    const pts = fmtPts(u.points); ctx.fillText(pts, x + w - 76, cy + 2)
     const pw = ctx.measureText(pts).width
-    ctx.fillStyle = MUTED; ctx.font = '600 26px Inter'; ctx.fillText('pts', x + w - 34, cy + 2)
-    ctx.fillStyle = GREEN; ctx.font = '700 28px Inter'; ctx.fillText(String(u.quentes), x + w - 34, cy + 44)
-    thumb(ctx, x + w - 34 - ctx.measureText(String(u.quentes)).width - 34, cy + 20, 26, GREEN)
-    ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.font = `700 ${i === 0 ? 48 : 40}px ${DISPLAY}`
+    ctx.fillStyle = MUTED; ctx.font = '600 26px Inter'; ctx.fillText('pts', x + w - 32, cy + 2)
+    ctx.fillStyle = GREEN; ctx.font = '700 27px Inter'; ctx.fillText(String(u.quentes), x + w - 32, cy + 42)
+    thumb(ctx, x + w - 32 - ctx.measureText(String(u.quentes)).width - 33, cy + 19, 25, GREEN)
+    ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.font = `700 ${big ? 46 : 38}px ${DISPLAY}`
     const room = x + w - 76 - pw - 30 - tx
     ctx.fillText(fit(ctx, '@' + u.username, room), tx, cy - (u.college ? 4 : -14))
-    if (u.college) { ctx.fillStyle = MUTED; ctx.font = '600 28px Inter'; ctx.fillText(fit(ctx, u.college, room), tx, cy + 36) }
-    y += h + 22
-  })
-
-  // Eu, se não estou no top 5
-  const myPos = meId ? shown.findIndex((u) => u.id === meId) : -1
-  if (myPos >= 5) {
-    const me = shown[myPos]
-    ctx.textAlign = 'center'; ctx.fillStyle = TEXT; ctx.font = `700 36px ${DISPLAY}`
-    ctx.fillText(`Eu: ${myPos + 1}º lugar · ${fmtPts(me.points)} pts`, W / 2, y + 40); y += 70
+    if (u.college) { ctx.fillStyle = MUTED; ctx.font = '600 27px Inter'; ctx.fillText(fit(ctx, u.college, room), tx, cy + 34) }
   }
 
-  // Números do app
-  const photos = all.reduce((a, u) => a + (u.posts || 0), 0)
-  const quentes = all.reduce((a, u) => a + (u.quentes || 0), 0)
-  const byCol = new Map<string, number>()
-  all.forEach((u) => u.college && byCol.set(u.college, (byCol.get(u.college) ?? 0) + Number(u.points || 0)))
-  const lead = [...byCol.entries()].sort((a, b) => b[1] - a[1])[0]?.[0]
-  const stats: [string, string][] = [
-    [`📸 ${photos}`, 'fotos postadas'],
-    [`🍻 ${quentes}`, 'no ponto dados'],
-    [`🐀 ${all.length}`, 'ratos no bar'],
-    [lead ? `🏆 ${lead}` : `🏫 ${byCol.size}`, lead ? 'faculdade que mais bebe' : 'faculdades'],
-  ]
-  const sy = Math.max(y + 30, 1420), cw = (W - 140 - 24) / 2, ch = 150
-  stats.forEach(([big, small], i) => {
-    const x = 70 + (i % 2) * (cw + 24), yy = sy + Math.floor(i / 2) * (ch + 24)
-    rrect(ctx, x, yy, cw, ch, 30); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill()
-    ctx.textAlign = 'center'; ctx.fillStyle = TEXT; ctx.font = `800 50px ${DISPLAY}`; ctx.fillText(fit(ctx, big, cw - 40), x + cw / 2, yy + 72)
-    ctx.fillStyle = MUTED; ctx.font = '600 27px Inter'; ctx.fillText(small, x + cw / 2, yy + 116)
-  })
+  // Meu ranking
+  let y = 430
+  const myPos = me ? all.findIndex((u) => u.id === me.id) + 1 : 0
+  if (me) { label('Meu ranking', y); row(me, myPos, y + 22, 160, true, myAv, true); y += 22 + 160 + 62 }
+
+  // Ranking geral (ou da faculdade filtrada)
+  label(college ? `Ranking · ${college}` : 'Ranking geral', y); y += 22
+  top.forEach((u, i) => { row(u, i + 1, y, 108, u.id === meId, avs[i]); y += 108 + 14 })
+
+  // Meus números
+  y += 48
+  if (me) {
+    const sameCol = all.filter((u) => u.college && u.college === me.college)
+    const colPos = sameCol.findIndex((u) => u.id === me.id) + 1
+    label('Meus números', y); y += 22
+    const stats: [string, string][] = [
+      [`📸 ${me.posts}`, me.posts === 1 ? 'foto postada' : 'fotos postadas'],
+      [`👍 ${me.quentes}`, 'no ponto recebidos'],
+      [`🏆 ${myPos}º`, `de ${all.length} ratos`],
+      [colPos ? `🎓 ${colPos}º` : `👎 ${me.geladas}`, colPos ? `na ${me.college}` : 'xoxas recebidas'],
+    ]
+    const cw = (W - 140 - 24) / 2, ch = 128
+    stats.forEach(([bigTxt, small], i) => {
+      const x = 70 + (i % 2) * (cw + 24), yy = y + Math.floor(i / 2) * (ch + 20)
+      rrect(ctx, x, yy, cw, ch, 28); ctx.fillStyle = 'rgba(255,255,255,0.05)'; ctx.fill()
+      ctx.textAlign = 'center'; ctx.fillStyle = TEXT; ctx.font = `800 48px ${DISPLAY}`; ctx.fillText(fit(ctx, bigTxt, cw - 40), x + cw / 2, yy + 64)
+      ctx.fillStyle = MUTED; ctx.font = '600 26px Inter'; ctx.fillText(fit(ctx, small, cw - 30), x + cw / 2, yy + 104)
+    })
+  }
 
   ctx.textAlign = 'center'; ctx.fillStyle = AMBER; ctx.font = `700 36px ${DISPLAY}`
-  ctx.fillText('Bora pro bar → beerrats.vercel.app', W / 2, H - 70)
+  ctx.fillText('Bora pro bar → beerrats.vercel.app', W / 2, H - 56)
 
   return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/png'))
 }
