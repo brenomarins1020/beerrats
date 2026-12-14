@@ -599,3 +599,10 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .announce__caret { display: inline-block; width: 2px; height: 15px; margin-left: 1px; vertical-align: -2px; background: var(--amber); }
 /* Balões ficam no fluxo, sempre acima do horário/nome (nunca por cima) */
 .card__info .floaties { position: static; width: auto; max-width: 82%; margin: 0 -56px 12px auto; pointer-events: auto; }
+
+/* ───── Roleta de comentários ───── */
+.wheel { position: relative; height: 0; margin: 0 -56px 30px 0; pointer-events: none; }
+.wheel__hit { position: absolute; right: 0; bottom: -24px; width: 72%; height: 230px; pointer-events: auto; touch-action: none; }
+.wheel__item { position: absolute; top: 0; max-width: 64%; margin-top: -19px; transform-origin: 100% 50%; pointer-events: none; will-change: transform; }
+.wheel__item .floaty__in { padding: 5px 10px 5px 5px; }
+.wheel__item .floaty__in p { font-size: 12px !important; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }

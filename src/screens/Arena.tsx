@@ -8,6 +8,7 @@ import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
 import { PostComments } from '../components/PostComments'
+import { WheelComments, type Fly } from '../components/WheelComments'
 import { QuickComment, type QuickCommentHandle } from '../components/QuickComment'
 import { PostTimer, slotOf } from '../components/PostTimer'
 import { IconChat, IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
@@ -37,6 +38,12 @@ const DEMO_COMMENTS: PostComment[] = [
   { id: 'dc2', body: 'Quarta-feira e já tá assim? Me chama na próxima que eu levo o petisco', created_at: ago(6), author: { id: 'd2', username: 'ceva_gelada', avatar_url: null } },
   { id: 'dc3', body: 'Copo americano raiz 👏', created_at: ago(1), author: { id: 'd3', username: 'bebum', avatar_url: null } },
 ]
+const DEMO_MORE: PostComment[] = [
+  ['xoxinha', 'Primeira do dia ou décima?'], ['pinguço', 'Saideira é a décima, né?'], ['rata_de_bar', 'Essa tá mais quente que o sol'],
+  ['leaozinho', 'Bora marcar sexta'], ['zé_ceva', 'Vou dar no ponto só pela coragem'],
+].map(([u, b], i) => ({ id: 'dm' + i, body: b, created_at: ago(60 - i * 8), author: { id: 'dm' + i, username: u, avatar_url: null } }))
+// Roleta de comentários: por enquanto só na preview
+const WHEEL = DEMO
 const isDemo = (id: string) => id.startsWith('demo')
 
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
@@ -55,6 +62,7 @@ export function Arena() {
   const arenaRef = useRef<HTMLDivElement>(null)
   const [flyer, setFlyer] = useState<{ id: number; text: string; fromTop: number } | null>(null)
   const landed = useRef<string | null>(null)
+  const fly = useRef<Fly | null>(null)
 
   // Manda o comentário: ele sobe voando até os balõezinhos da foto
   const sendQuick = async (text: string, from: DOMRect) => {
@@ -63,6 +71,15 @@ export function Arena() {
     const top = arenaRef.current?.getBoundingClientRect().top ?? 0
     const id = Date.now()
     buzz([10, 30, 10])
+    if (WHEEL) {
+      const temp: PostComment = { id: 'tmp' + id, body: text, created_at: new Date().toISOString(), author: { id: session.user.id, username: session.user.username, avatar_url: session.user.avatar_url ?? null } }
+      fly.current = { id: temp.id, fromY: from.top + from.height / 2 }
+      setCmap((m) => ({ ...m, [post.id]: [...(m[post.id] ?? []), temp] }))
+      if (isDemo(post.id)) return
+      try { await api.addPostComment(session.token, post.id, text) }
+      catch (e) { toast((e as Error).message, 'gelada'); setCmap((m) => ({ ...m, [post.id]: (m[post.id] ?? []).filter((c) => c.id !== temp.id) })) }
+      return
+    }
     setFlyer({ id, text, fromTop: from.top - top })
     const wait = new Promise((r) => setTimeout(r, 600))
     try {
@@ -103,7 +120,7 @@ export function Arena() {
   // Busca ao abrir, quando alguém posta (refreshKey) e sempre que volta pra Arena com a fila vazia
   useEffect(() => {
     if (DEMO && refreshKey === refreshKey0.current) {
-      setCmap((m) => ({ ...m, [DEMO_POST.id]: DEMO_COMMENTS }))
+      setCmap((m) => ({ ...m, [DEMO_POST.id]: [...DEMO_MORE, ...DEMO_COMMENTS] }))
       setQueue([DEMO_POST])
     }
     fetchMore()
@@ -186,7 +203,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { if (isDemo(p.id)) return; buzz(8); setChat(p) }} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} fly={fly} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { if (isDemo(p.id)) return; buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -221,7 +238,7 @@ export function Arena() {
   )
 }
 
-function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null> }) {
+function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null>; fly: React.MutableRefObject<Fly | null> }) {
   const slot = slotOf(post.created_at)
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-220, 220], [-14, 14])
@@ -269,7 +286,8 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed }: { 
         </>
       )}
       <div className="card__info">
-        {top && !!comments?.length && (
+        {top && WHEEL && !!comments?.length && <WheelComments comments={comments} fly={fly} onTap={onList} />}
+        {top && !WHEEL && !!comments?.length && (
             <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onList}>
               {comments.slice(-3).map((c, i) => (
                 <motion.div key={c.id} className="floaty" layout="position"
