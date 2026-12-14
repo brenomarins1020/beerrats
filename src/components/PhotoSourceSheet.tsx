@@ -1,21 +1,24 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useRef } from 'react'
 import { IconCamera, IconImage } from './Icons'
+import { fixSelfie } from '../lib/image'
 
 // Folha com só duas opções: Biblioteca de fotos e Tirar foto.
 export function PhotoSourceSheet({ open, onClose, onFile, selfie }: { open: boolean; onClose: () => void; onFile: (f: File) => void; selfie?: boolean }) {
   const libRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
-  const handle = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const handle = (e: React.ChangeEvent<HTMLInputElement>, cam = false) => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (f) onFile(f)
     onClose()
+    if (!f) return
+    if (cam) fixSelfie(f).then(onFile)
+    else onFile(f)
   }
   return (
     <>
       <input ref={libRef} type="file" accept="image/*" hidden onChange={handle} />
-      <input ref={camRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} hidden onChange={handle} />
+      <input ref={camRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} hidden onChange={(e) => handle(e, true)} />
       <AnimatePresence>
         {open && (
           <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>

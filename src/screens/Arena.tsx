@@ -1,5 +1,5 @@
 import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post, PostComment } from '../lib/types'
@@ -8,6 +8,7 @@ import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
 import { PostComments } from '../components/PostComments'
+import { QuickComment, type QuickCommentHandle } from '../components/QuickComment'
 import { PostTimer, slotOf } from '../components/PostTimer'
 import { IconChat, IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
 
@@ -35,6 +36,31 @@ export function Arena() {
   const [chat, setChat] = useState<Post | null>(null)
   // Comentários de cada foto (pra mostrar flutuando)
   const [cmap, setCmap] = useState<Record<string, PostComment[]>>({})
+  const qc = useRef<QuickCommentHandle>(null)
+  const arenaRef = useRef<HTMLDivElement>(null)
+  const [flyer, setFlyer] = useState<{ id: number; text: string; fromTop: number } | null>(null)
+  const landed = useRef<string | null>(null)
+
+  // Manda o comentário: ele sobe voando até os balõezinhos da foto
+  const sendQuick = async (text: string, from: DOMRect) => {
+    const post = queue?.[0]
+    if (!session || !post) return
+    const top = arenaRef.current?.getBoundingClientRect().top ?? 0
+    const id = Date.now()
+    buzz([10, 30, 10])
+    setFlyer({ id, text, fromTop: from.top - top })
+    const wait = new Promise((r) => setTimeout(r, 600))
+    try {
+      const c = await api.addPostComment(session.token, post.id, text)
+      await wait
+      landed.current = c.id
+      setCmap((m) => ({ ...m, [post.id]: [...(m[post.id] ?? []), c] }))
+    } catch (e) {
+      toast((e as Error).message, 'gelada')
+    } finally {
+      setFlyer((f) => (f?.id === id ? null : f))
+    }
+  }
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
 
@@ -111,7 +137,7 @@ export function Arena() {
   }, [topId, tab, bounceL, bounceR])
 
   return (
-    <div className="screen arena">
+    <div className="screen arena" ref={arenaRef}>
       <header className="arena__head">
         <p>
           E aí, essa daí tá <b className="txt-gelada">xoxa</b> ou <span className="nowrap"><b className="txt-quente">no ponto</b>?<a className="share-btn" href={SHARE_URL} target="_blank" rel="noopener noreferrer" aria-label="Compartilhar no WhatsApp" onClick={() => buzz(8)}>
@@ -136,7 +162,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} onChat={() => { buzz(8); setChat(p) }} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -153,6 +179,9 @@ export function Arena() {
         </motion.button>
       </div>
 
+      <QuickComment ref={qc} onSend={sendQuick} onClose={() => {}} />
+      {flyer && <Flyer key={flyer.id} text={flyer.text} fromTop={flyer.fromTop} name={session?.user.username ?? ''} avatar={session?.user.avatar_url ?? null} />}
+
       <AnimatePresence>
         {chat && (
           <motion.div className="sheet-backdrop" onClick={() => setChat(null)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -168,7 +197,7 @@ export function Arena() {
   )
 }
 
-function SwipeCard({ post, depth, onVote, onChat, comments }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; comments?: PostComment[] }) {
+function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null> }) {
   const slot = slotOf(post.created_at)
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-220, 220], [-14, 14])
@@ -214,10 +243,10 @@ function SwipeCard({ post, depth, onVote, onChat, comments }: { post: Post; dept
             {!!comments?.length && <span className="card__chat-n">{comments.length}</span>}
           </button>
           {!!comments?.length && (
-            <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onChat}>
+            <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onList}>
               {comments.slice(-3).map((c, i) => (
-                <motion.div key={c.id} className="floaty"
-                  initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.15 + i * 0.12, ease: 'easeOut' }}>
+                <motion.div key={c.id} className="floaty" layout="position"
+                  initial={landed.current === c.id ? false : { opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.15 + i * 0.12, ease: 'easeOut' }}>
                   <motion.div className="floaty__in" animate={{ y: [0, -4, 0] }} transition={{ duration: 3 + i * 0.4, repeat: Infinity, ease: 'easeInOut', delay: i * 0.5 }}>
                     <Avatar url={c.author.avatar_url} name={c.author.username} size={20} />
                     <p><b>@{c.author.username}</b> {c.body}</p>
@@ -269,5 +298,28 @@ function VoteFx({ dir, onDone }: { dir: Dir; onDone: () => void }) {
         {ponto ? <IconThumbUp size={64} /> : <IconThumbDown size={64} />}
       </motion.span>
     </div>
+  )
+}
+
+// O comentário enviado sobe da barrinha até o lugar dos balões (canto de baixo à direita da foto)
+function Flyer({ text, fromTop, name, avatar }: { text: string; fromTop: number; name: string; avatar: string | null }) {
+  const el = useRef<HTMLDivElement>(null)
+  const [dy, setDy] = useState<number | null>(null)
+  useLayoutEffect(() => {
+    const r = el.current!.getBoundingClientRect()
+    const top = el.current!.offsetParent?.getBoundingClientRect().top ?? 0
+    setDy(fromTop - (r.top - top))
+  }, [fromTop])
+  return (
+    <motion.div ref={el} className="floaty floaty--flyer"
+      style={{ visibility: dy === null ? 'hidden' : 'visible' }}
+      initial={false}
+      animate={dy === null ? { y: 0 } : { y: [dy, -10, 0], scale: [1.04, 1.02, 1] }}
+      transition={{ duration: 0.6, times: [0, 0.75, 1], ease: 'easeOut' }}>
+      <div className="floaty__in">
+        <Avatar url={avatar} name={name} size={20} />
+        <p><b>@{name}</b> {text}</p>
+      </div>
+    </motion.div>
   )
 }

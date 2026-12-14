@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
-import { compressImage } from '../lib/image'
+import { compressImage, fixSelfie, mirrorImage } from '../lib/image'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
@@ -23,15 +23,17 @@ export function PublishFab() {
     ;(kind === 'cam' ? camRef : galRef).current?.click()
     setOpen(false)
   }
-  const onFile = (e: React.ChangeEvent<HTMLInputElement>) => {
+  const onFile = (e: React.ChangeEvent<HTMLInputElement>, cam = false) => {
     const f = e.target.files?.[0]
     e.target.value = ''
-    if (f) setFile(f)
+    if (!f) return
+    if (cam) fixSelfie(f).then(setFile)
+    else setFile(f)
   }
 
   return (
     <>
-      <input ref={camRef} className="pick-cam" type="file" accept="image/*" capture="environment" hidden onChange={onFile} />
+      <input ref={camRef} className="pick-cam" type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e, true)} />
       <input ref={galRef} className="pick-gal" type="file" accept="image/*" hidden onChange={onFile} />
 
       <AnimatePresence>
@@ -69,6 +71,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
   const [caption, setCaption] = useState('')
   const [stage, setStage] = useState<'edit' | 'sending' | 'done'>('edit')
   const [progress, setProgress] = useState(0)
+  const [mirror, setMirror] = useState(false)
   const preview = useRef(URL.createObjectURL(file)).current
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview])
@@ -86,7 +89,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
     setStage('sending')
     setProgress(0.08)
     try {
-      const blob = await compressImage(file)
+      const blob = await compressImage(mirror ? await mirrorImage(file) : file)
       const url = await uploadImage(blob, 'posts')
       await api.createPost(session.token, url, caption.trim())
       setProgress(1)
@@ -115,7 +118,8 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
 
       <div className="compose__body">
         <motion.div className="compose__preview" initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12, type: 'spring', stiffness: 200, damping: 22 }}>
-          <img src={preview} alt="" />
+          <img src={preview} alt="" style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
+          <button className="compose__mirror" onClick={() => { buzz(8); setMirror((m) => !m) }} aria-label="Espelhar foto">⇋ Espelhar</button>
         </motion.div>
 
         <div className="compose__field">
