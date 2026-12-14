@@ -192,7 +192,7 @@ export function Arena() {
         </motion.button>
       </header>
 
-      <PostTimer photo={DEMO && queue?.[0] ? { id: queue[0].id, at: queue[0].created_at } : undefined} />
+      <PostTimer />
 
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
@@ -209,7 +209,7 @@ export function Arena() {
         )}
       </div>
 
-      <div className="arena__actions">
+      <div className={`arena__actions ${DEMO ? "arena__actions--corners" : ""}`}>
         <motion.button className="vote vote--xoxa" onClick={() => vote('xoxa')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="Xoxa" animate={bounceL}>
           <IconThumbDown size={36} />
           <span>Xoxa</span>
@@ -240,6 +240,19 @@ export function Arena() {
 
 function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null>; fly: React.MutableRefObject<Fly | null> }) {
   const slot = slotOf(post.created_at)
+  const author = (
+    <>
+      <div className="card__author">
+        <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
+        <div>
+          <strong>@{post.author.username}</strong>
+          {post.author.college && <span>{post.author.college}</span>}
+        </div>
+      </div>
+      {post.caption && <p>{post.caption}</p>}
+      {DEMO && <span className="card__time">{slot.time.replace(':', 'h')}</span>}
+    </>
+  )
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-220, 220], [-14, 14])
   const pontoOpacity = useTransform(x, [20, 110], [0, 1])
@@ -257,7 +270,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly 
     <motion.div
       className="card"
       style={{ x, rotate, zIndex: 10 - depth }}
-      drag={top ? 'x' : false}
+      drag={top && !DEMO ? 'x' : false}
       dragElastic={0.9}
       dragMomentum={false}
       onDragEnd={onDragEnd}
@@ -301,15 +314,9 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly 
             </div>
           )}
         {!DEMO && <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>}
-        <div className="card__author">
-          <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
-          <div>
-            <strong>@{post.author.username}</strong>
-            {post.author.college && <span>{post.author.college}</span>}
-          </div>
-        </div>
-        {post.caption && <p>{post.caption}</p>}
+        {!DEMO && author}
       </div>
+      {DEMO && <div className="card__top">{author}</div>}
     </motion.div>
   )
 }

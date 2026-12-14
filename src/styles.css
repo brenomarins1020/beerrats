@@ -601,7 +601,7 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .card__info .floaties { position: static; width: auto; max-width: 82%; margin: 0 -56px 12px auto; pointer-events: auto; }
 
 /* ───── Roleta de comentários ───── */
-.wheel { position: relative; height: 0; margin: 0 -56px 30px 0; pointer-events: none; }
+.wheel { position: relative; height: 0; margin: 0 -56px 74px 0; pointer-events: none; }
 .wheel__hit { position: absolute; right: 0; bottom: -24px; width: 72%; height: 230px; pointer-events: auto; touch-action: none; }
 .wheel__item { position: absolute; top: 0; max-width: 64%; margin-top: -19px; transform-origin: 100% 50%; pointer-events: none; will-change: transform; }
 .wheel__item .floaty__in { padding: 5px 10px 5px 5px; }
@@ -609,3 +609,9 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 /* Preview: horário da foto dentro do quadradinho */
 .ptimer__slot { position: relative; }
 .ptimer__photo { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; background: #e0201c; color: #fff; font-weight: 900; font-size: 12.5px; letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(224, 32, 28, 0.55); }
+
+/* ───── Preview: info no topo, horário branco, joinhas nos cantos ───── */
+.card__top { position: absolute; left: 18px; right: 18px; top: calc(var(--safe-t) + 140px); color: #fff; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.card__top p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
+.card__time { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: #fff; opacity: 0.92; }
+.arena__actions--corners { justify-content: space-between; padding-left: 22px; padding-right: 22px; }

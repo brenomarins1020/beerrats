@@ -19,7 +19,9 @@ export function WheelComments({ comments, fly, onTap }: { comments: PostComment[
   const n = comments.length
   const rot = useMotionValue(REST)
   const shift = useMotionValue(0)
-  const max = REST + (n - 1) * STEP + 75 // girou tudo pra baixo: nada aparece
+  const PAGE = 3 * STEP
+  const pages = Math.ceil(n / 3)                 // última "página" = nada aparece
+  const max = REST + pages * PAGE
   const prevN = useRef(n)
   const drag = useRef<{ y: number; r: number; t: number; v: number; moved: boolean } | null>(null)
 
@@ -57,7 +59,14 @@ export function WheelComments({ comments, fly, onTap }: { comments: PostComment[
     drag.current = null
     if (!d) return
     if (!d.moved) { onTap(); return }
-    animate(rot, rot.get(), { type: 'inertia', velocity: d.v, min: REST, max, power: 0.35, timeConstant: 260, bounceStiffness: 260, bounceDamping: 30 })
+    // gira de 3 em 3: pra baixo vai pros próximos 3 (até sumir tudo), pra cima volta 3
+    const cur = (d.r - REST) / PAGE
+    const moved = (rot.get() - d.r) / PAGE
+    let k = Math.round(cur)
+    if (moved > 0.12 || d.v > 60) k = Math.floor(cur + 1e-6) + 1
+    else if (moved < -0.12 || d.v < -60) k = Math.ceil(cur - 1e-6) - 1
+    k = Math.max(0, Math.min(pages, k))
+    animate(rot, REST + k * PAGE, { type: 'spring', stiffness: 260, damping: 28, velocity: d.v })
   }
 
   return (
@@ -79,7 +88,7 @@ function Bubble({ c, order, rot, shift, fly }: { c: PostComment; order: number; 
   const right = useTransform(phi, (p) => 14 - R + R * Math.cos(rad(p)))
   const y = useTransform([phi, extraY], ([p, e]: number[]) => R * (Math.sin(rad(p)) - Math.sin(rad(REST))) + e)
   const rotate = useTransform(phi, (p) => -p * 0.3)
-  const opacity = useTransform(phi, (p) => (flying.current ? 1 : Math.max(0, Math.min(1, (p + 20) / 10, (REST + 36 - p) / 18))))
+  const opacity = useTransform(phi, (p) => (flying.current ? 1 : Math.max(0, Math.min(1, (p + 20) / 10, (REST + 9 - p) / 9))))
 
   useLayoutEffect(() => {
     if (!flying.current || !fly.current) return
