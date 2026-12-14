@@ -6,6 +6,7 @@ import { ConfirmDialog } from './components/ConfirmDialog'
 import { BottomNav } from './components/BottomNav'
 import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
+import { Announce } from './components/Announce'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
@@ -49,6 +50,7 @@ function Main() {
       <PublishFab />
       <BottomNav />
       <Tour />
+      <Announce />
     </div>
   )
 }

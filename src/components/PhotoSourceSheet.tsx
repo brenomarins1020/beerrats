@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { Camera, hasAppCamera } from './Camera'
 import { IconCamera, IconImage } from './Icons'
 import { fixSelfie } from '../lib/image'
 
@@ -7,6 +8,7 @@ import { fixSelfie } from '../lib/image'
 export function PhotoSourceSheet({ open, onClose, onFile, selfie }: { open: boolean; onClose: () => void; onFile: (f: File) => void; selfie?: boolean }) {
   const libRef = useRef<HTMLInputElement>(null)
   const camRef = useRef<HTMLInputElement>(null)
+  const [cam, setCam] = useState(false)
   const handle = (e: React.ChangeEvent<HTMLInputElement>, cam = false) => {
     const f = e.target.files?.[0]
     e.target.value = ''
@@ -19,6 +21,7 @@ export function PhotoSourceSheet({ open, onClose, onFile, selfie }: { open: bool
     <>
       <input ref={libRef} type="file" accept="image/*" hidden onChange={handle} />
       <input ref={camRef} type="file" accept="image/*" capture={selfie ? 'user' : 'environment'} hidden onChange={(e) => handle(e, true)} />
+      <Camera open={cam} facing={selfie ? 'user' : 'environment'} onClose={() => setCam(false)} onCapture={onFile} onNative={() => camRef.current?.click()} />
       <AnimatePresence>
         {open && (
           <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
@@ -28,7 +31,7 @@ export function PhotoSourceSheet({ open, onClose, onFile, selfie }: { open: bool
                 <span className="sheet__icon"><IconImage size={22} /></span>
                 Biblioteca de fotos
               </button>
-              <button className="sheet__opt" onClick={() => camRef.current?.click()}>
+              <button className="sheet__opt" onClick={() => { if (hasAppCamera()) { onClose(); setCam(true) } else camRef.current?.click() }}>
                 <span className="sheet__icon"><IconCamera size={22} /></span>
                 Tirar foto
               </button>

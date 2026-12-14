@@ -1,7 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
-import { compressImage, fixSelfie, mirrorImage } from '../lib/image'
+import { compressImage, fixSelfie } from '../lib/image'
+import { Camera, hasAppCamera } from './Camera'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
@@ -15,12 +16,14 @@ export function PublishFab() {
   const onArena = tab === 'arena' && !viewing
   const camRef = useRef<HTMLInputElement>(null)
   const galRef = useRef<HTMLInputElement>(null)
+  const [cam, setCam] = useState(false)
 
   useEffect(() => { if (!onArena) setOpen(false) }, [onArena]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const pick = (kind: 'cam' | 'gal') => {
     buzz(10)
-    ;(kind === 'cam' ? camRef : galRef).current?.click()
+    if (kind === 'cam' && hasAppCamera()) setCam(true)
+    else (kind === 'cam' ? camRef : galRef).current?.click()
     setOpen(false)
   }
   const onFile = (e: React.ChangeEvent<HTMLInputElement>, cam = false) => {
@@ -35,6 +38,8 @@ export function PublishFab() {
     <>
       <input ref={camRef} className="pick-cam" type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e, true)} />
       <input ref={galRef} className="pick-gal" type="file" accept="image/*" hidden onChange={onFile} />
+
+      <Camera open={cam} facing="environment" onClose={() => setCam(false)} onCapture={setFile} onNative={() => camRef.current?.click()} />
 
       <AnimatePresence>
         {open && <div className="fab-backdrop" onClick={() => setOpen(false)} />}
@@ -71,7 +76,6 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
   const [caption, setCaption] = useState('')
   const [stage, setStage] = useState<'edit' | 'sending' | 'done'>('edit')
   const [progress, setProgress] = useState(0)
-  const [mirror, setMirror] = useState(false)
   const preview = useRef(URL.createObjectURL(file)).current
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview])
@@ -89,7 +93,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
     setStage('sending')
     setProgress(0.08)
     try {
-      const blob = await compressImage(mirror ? await mirrorImage(file) : file)
+      const blob = await compressImage(file)
       const url = await uploadImage(blob, 'posts')
       await api.createPost(session.token, url, caption.trim())
       setProgress(1)
@@ -118,8 +122,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
 
       <div className="compose__body">
         <motion.div className="compose__preview" initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} transition={{ delay: 0.12, type: 'spring', stiffness: 200, damping: 22 }}>
-          <img src={preview} alt="" style={mirror ? { transform: 'scaleX(-1)' } : undefined} />
-          <button className="compose__mirror" onClick={() => { buzz(8); setMirror((m) => !m) }} aria-label="Espelhar foto">⇋ Espelhar</button>
+          <img src={preview} alt="" />
         </motion.div>
 
         <div className="compose__field">
