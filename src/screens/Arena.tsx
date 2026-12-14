@@ -2,13 +2,13 @@ import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue,
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
-import type { Post } from '../lib/types'
+import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
 import { PostComments } from '../components/PostComments'
-import { PostTimer } from '../components/PostTimer'
+import { PostTimer, slotOf } from '../components/PostTimer'
 import { IconChat, IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
 
 // 'ponto' = voto bom (+2 pontos pro dono) | 'xoxa' = voto ruim (0)
@@ -33,6 +33,8 @@ export function Arena() {
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
   const [chat, setChat] = useState<Post | null>(null)
+  // Comentários de cada foto (pra mostrar flutuando)
+  const [cmap, setCmap] = useState<Record<string, PostComment[]>>({})
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
 
@@ -92,6 +94,12 @@ export function Arena() {
   }
 
   const topId = queue?.[0]?.id
+  useEffect(() => {
+    if (!session || !topId || cmap[topId]) return
+    api.postComments(session.token, topId)
+      .then((c) => setCmap((m) => ({ ...m, [topId]: Array.isArray(c) ? c : [] })))
+      .catch(() => {})
+  }, [topId, session]) // eslint-disable-line react-hooks/exhaustive-deps
   // Os botões dão uns pulinhos toda vez que aparece uma foto nova
   const bounceL = useAnimationControls()
   const bounceR = useAnimationControls()
@@ -128,7 +136,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} onChat={() => { buzz(8); setChat(p) }} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} onChat={() => { buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -151,7 +159,7 @@ export function Arena() {
             <motion.div className="sheet sheet--comments" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
               <span className="sheet__grip" />
               <h3 className="sheet__title">Comentários · foto de @{chat.author.username}</h3>
-              <PostComments postId={chat.id} ownerId={chat.author.id} onLeave={() => setChat(null)} />
+              <PostComments postId={chat.id} ownerId={chat.author.id} onLeave={() => setChat(null)} onChange={(l) => setCmap((m) => ({ ...m, [chat.id]: l }))} />
             </motion.div>
           </motion.div>
         )}
@@ -160,7 +168,8 @@ export function Arena() {
   )
 }
 
-function SwipeCard({ post, depth, onVote, onChat }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void }) {
+function SwipeCard({ post, depth, onVote, onChat, comments }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; comments?: PostComment[] }) {
+  const slot = slotOf(post.created_at)
   const x = useMotionValue(0)
   const rotate = useTransform(x, [-220, 220], [-14, 14])
   const pontoOpacity = useTransform(x, [20, 110], [0, 1])
@@ -202,10 +211,25 @@ function SwipeCard({ post, depth, onVote, onChat }: { post: Post; depth: number;
           <motion.div className="stamp stamp--xoxa" style={{ opacity: xoxaOpacity }}>XOXA</motion.div>
           <button className="card__chat" aria-label="Comentar" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onChat}>
             <IconChat size={22} />
+            {!!comments?.length && <span className="card__chat-n">{comments.length}</span>}
           </button>
+          {!!comments?.length && (
+            <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onChat}>
+              {comments.slice(-3).map((c, i) => (
+                <motion.div key={c.id} className="floaty"
+                  initial={{ opacity: 0, y: 14 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.35, delay: 0.15 + i * 0.12, ease: 'easeOut' }}>
+                  <motion.div className="floaty__in" animate={{ y: [0, -4, 0] }} transition={{ duration: 3 + i * 0.4, repeat: Infinity, ease: 'easeInOut', delay: i * 0.5 }}>
+                    <Avatar url={c.author.avatar_url} name={c.author.username} size={20} />
+                    <p><b>@{c.author.username}</b> {c.body}</p>
+                  </motion.div>
+                </motion.div>
+              ))}
+            </div>
+          )}
         </>
       )}
       <div className="card__info">
+        <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>
         <div className="card__author">
           <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
           <div>

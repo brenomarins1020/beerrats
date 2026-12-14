@@ -11,6 +11,15 @@ export const SLOTS = [
   { label: 'noite', icon: '🌙', at: '21h', range: '21:00 – 03:00' },
 ]
 
+// Em qual dos 4 horários um instante cai (hora de Brasília)
+export function slotOf(iso: string) {
+  const d = new Date(iso)
+  const h = Number(new Intl.DateTimeFormat('pt-BR', { hour: 'numeric', hourCycle: 'h23', timeZone: 'America/Sao_Paulo' }).format(d))
+  const slot = h >= 3 && h < 12 ? SLOTS[0] : h >= 12 && h < 17 ? SLOTS[1] : h >= 17 && h < 21 ? SLOTS[2] : SLOTS[3]
+  const time = d.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })
+  return { ...slot, time }
+}
+
 type Status = { can_post: boolean; window: string; next_at: string }
 
 const clock = (ms: number) => {

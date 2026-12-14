@@ -9,7 +9,7 @@ import { Avatar } from './Avatar'
 import { IconSend, IconX } from './Icons'
 
 // Lista de comentários de uma foto + campo pra comentar
-export function PostComments({ postId, ownerId, autoFocus, onLeave }: { postId: string; ownerId: string; autoFocus?: boolean; onLeave?: () => void }) {
+export function PostComments({ postId, ownerId, autoFocus, onLeave, onChange }: { postId: string; ownerId: string; autoFocus?: boolean; onLeave?: () => void; onChange?: (l: PostComment[]) => void }) {
   const { session, toast, openProfile } = useStore()
   const [list, setList] = useState<PostComment[] | null>(null)
   const [text, setText] = useState('')
@@ -49,6 +49,7 @@ export function PostComments({ postId, ownerId, autoFocus, onLeave }: { postId: 
     api.deletePostComment(session.token, id).catch(() => {})
   }
 
+  useEffect(() => { if (list) onChange?.(list) }, [list]) // eslint-disable-line react-hooks/exhaustive-deps
   const me = session?.user.id
   const go = (u: string) => { onLeave?.(); openProfile(u) }
   return (

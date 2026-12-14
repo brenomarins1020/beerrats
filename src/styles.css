@@ -526,3 +526,23 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .hours li { display: flex; justify-content: space-between; }
 .hours li span:last-child { font-variant-numeric: tabular-nums; color: var(--text); opacity: 0.8; }
 .hours p { margin: 6px 2px 0; font-size: 11.5px; opacity: 0.7; }
+
+/* ───── Arena em tela cheia: foto atrás de tudo ───── */
+.arena { position: absolute; inset: 0; }
+.arena__head, .arena .ptimer { position: relative; z-index: 20; }
+.arena__head p { color: #fff; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.7); }
+.arena .ptimer { background: rgba(20, 14, 9, 0.72); border-color: rgba(255, 255, 255, 0.1); }
+.arena__stack { position: absolute !important; inset: 0 !important; margin: 0 !important; z-index: 1; }
+.arena .card { inset: 0; border-radius: 0; box-shadow: none; }
+.arena .card__shade { background: linear-gradient(180deg, rgba(0, 0, 0, 0.55) 0%, transparent 28%, transparent 45%, rgba(0, 0, 0, 0.85) 100%); }
+.arena .stamp { top: 170px; }
+.arena__actions { position: absolute; left: 0; right: 0; bottom: 0; z-index: 20; padding: 0 14px 22px; pointer-events: none; }
+.arena__actions .vote { pointer-events: auto; }
+.arena .card__info { bottom: 136px; }
+.arena .card__chat { bottom: 136px; }
+.card__chat-n { position: absolute; top: -4px; right: -4px; min-width: 18px; height: 18px; padding: 0 4px; border-radius: 9px; background: var(--amber); color: #2a1606; font-size: 10.5px; font-weight: 800; display: grid; place-items: center; }
+.card__slot { display: inline-block; margin-bottom: 8px; padding: 4px 10px; border-radius: 8px; background: #e0201c; color: #fff; font-size: 12.5px; font-weight: 900; letter-spacing: 0.04em; box-shadow: 0 4px 14px rgba(224, 32, 28, 0.5); }
+.floaties { position: absolute; right: 14px; bottom: 192px; z-index: 3; width: 62%; display: flex; flex-direction: column; align-items: flex-end; gap: 6px; cursor: pointer; }
+.floaty__in { display: flex; align-items: flex-start; gap: 6px; max-width: 100%; padding: 6px 10px 6px 6px; border-radius: 16px 16px 4px 16px; background: rgba(15, 10, 6, 0.72); border: 1px solid rgba(255, 255, 255, 0.12); color: #fff; }
+.floaty__in p { margin: 0 !important; font-size: 12.5px !important; line-height: 1.3 !important; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.floaty__in b { font-weight: 800; color: var(--amber); }
