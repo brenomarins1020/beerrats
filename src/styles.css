@@ -786,3 +786,14 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .streak__day.is-on .streak__dot { background: rgba(255, 122, 40, 0.18); border-color: rgba(255, 140, 60, 0.7); }
 .streak__day.is-today .streak__dot { border-width: 2px; }
 .streak__ok { max-width: 320px; background: linear-gradient(180deg, #ffa24d, #ff7a29); color: #2a1606; box-shadow: 0 10px 26px rgba(255, 122, 40, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+/* Salvar foguinho (preview) */
+.ssave { padding: 26px 20px 12px; text-align: center; }
+.ssave__icon { position: relative; height: 96px; display: flex; justify-content: center; align-items: center; gap: 2px; font-size: 70px; }
+.ssave__out { filter: grayscale(1) brightness(0.7); opacity: 0.6; }
+.ssave__ext { font-size: 52px; margin-left: -10px; }
+.ssave h2 { font-size: 23px; margin: 6px 0 6px; }
+.ssave p { margin: 0 0 16px; color: var(--muted); font-size: 14.5px; line-height: 1.4; }
+.ssave p b { color: #ff9a3d; }
+.ssave__rule { display: block; margin-top: 8px; font-size: 12px; color: var(--muted); }
+.ssave-row { display: inline-block; margin: 6px 0 0; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--muted); background: none; }
+.ssave-row.is-on { padding: 6px 12px; border-radius: 999px; color: #2a1606; font-weight: 800; background: linear-gradient(180deg, #ffa24d, #ff7a29); }

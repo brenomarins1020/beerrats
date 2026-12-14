@@ -14,7 +14,7 @@ import { PostViewer } from '../components/PostViewer'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
-import { Fire } from '../components/Streak'
+import { Fire, StreakSaveRow } from '../components/Streak'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
@@ -142,6 +142,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
               </button>
             ) : u.college && <p className="profile__college">🎓 {u.college}</p>}
             <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>
+            {mine && !asOverlay && <StreakSaveRow />}
             {mine && !asOverlay && (
               <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
                 <IconPlus size={28} />

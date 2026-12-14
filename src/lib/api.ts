@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
-import type { Comment, Post, PostComment, Session, User } from './types'
+import type { Comment, Post, PostComment, Session, StreakStatus, User } from './types'
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -17,6 +17,8 @@ const MESSAGES: Record<string, string> = {
   missing_image: 'Faltou a foto',
   empty_comment: 'Escreve alguma coisa aí',
   own_comment: 'Não dá pra comentar em você mesmo',
+  nothing_to_save: 'Seu foguinho tá aceso, não precisa salvar 🔥',
+  save_cooldown: 'Você já salvou seu foguinho nos últimos 15 dias',
   slow_down: 'Calma aí, muitos comentários seguidos',
   not_owner: 'Só o dono da foto pode ver os votos',
   post_not_found: 'Essa foto não existe mais',
@@ -67,6 +69,8 @@ export const api = {
   vote: (token: string, postId: string, quente: boolean) =>
     rpc<{ ok: boolean }>('br_vote', { p_token: token, p_post_id: postId, p_quente: quente }),
   arenaCount: (token: string) => rpc<number>('br_arena_count', { p_token: token }),
+  streakStatus: (token: string) => rpc<StreakStatus>('br_streak_status', { p_token: token }),
+  saveStreak: (token: string) => rpc<StreakStatus>('br_save_streak', { p_token: token }),
   ranking: () => rpc<User[]>('br_ranking', { p_limit: 200 }),
   profile: (token: string | null, username: string) =>
     rpc<{ user: User; posts: Post[] }>('br_profile', { p_token: token, p_username: username }),

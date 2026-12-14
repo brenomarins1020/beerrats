@@ -36,3 +36,5 @@ export type PostComment = Omit<Comment, 'author'> & {
   liked?: boolean
   author: Comment['author'] & { college?: string | null; quentes?: number }
 }
+
+export type StreakStatus = { streak: number; max_streak: number; lost: number; can_save: boolean; next_save_at: string | null }
