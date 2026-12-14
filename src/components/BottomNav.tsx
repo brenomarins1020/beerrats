@@ -67,6 +67,8 @@ export function BottomNav() {
     const next = TABS[idxAt(e.clientX)]
     buzz(8)
     openProfile(null)
+    // Avisa as telas (ex.: fecha a foto aberta no perfil)
+    window.dispatchEvent(new CustomEvent('br:nav', { detail: next }))
     // Toque no botão Arena quando já está na Arena = postar foto
     if (!d.moved && next === 'arena' && tab === 'arena') { if (postMenu) setPostMenu(false); else canPost().then((ok) => ok && setPostMenu(true)) }
     else { setPostMenu(false); setTab(next) }

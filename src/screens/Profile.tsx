@@ -84,6 +84,13 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
   const u = data?.user
 
+  // Tocar no menu de baixo fecha a foto aberta
+  useEffect(() => {
+    const close = () => setOpen(null)
+    window.addEventListener('br:nav', close)
+    return () => window.removeEventListener('br:nav', close)
+  }, [])
+
   return (
     <div className="screen screen--scroll profile">
       <div className="profile__cover" style={{ background: coverBg(u?.cover) }}>
