@@ -189,7 +189,7 @@ export function Announce() {
   }
 
   return (
-    <motion.div className="announce" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }} onClick={() => close()}>
+    <motion.div className="announce" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.2 }}>
       <motion.div className="announce__card ann2" onClick={(e) => e.stopPropagation()}
         initial={{ y: 30, scale: 0.94 }} animate={{ y: 0, scale: 1 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
         {preview && <span className="announce__tag">PREVIEW · só você está vendo</span>}
