@@ -1,3 +1,4 @@
+import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, sb } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -10,7 +11,7 @@ import { buzz } from '../lib/haptics'
 import { timeAgo } from '../lib/time'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
-import { ShareRanking } from '../components/ShareRanking'
+import { ShareRanking, ShareRankingCard, useRankingImage } from '../components/ShareRanking'
 import { PREVIEW_ARENA } from '../lib/preview'
 
 export function Ranking() {
@@ -53,6 +54,8 @@ export function Ranking() {
             </button>
   )
 
+  const rimg = useRankingImage(PREVIEW_ARENA && tab === 'ranking', users, shown, college, session?.user.id)
+
   const podium = shown.slice(0, 3)
   const rest = shown.slice(3)
 
@@ -65,18 +68,19 @@ export function Ranking() {
         </div>
         <p>{college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
         {PREVIEW_ARENA && (
-          <div className="ranking__bar">
-            {filterBtn}
-            <button className="rshare-btn" disabled={!shown.length} onClick={() => { buzz(8); setSharing(true) }}>
-              📸 Compartilhar ranking
-            </button>
-          </div>
+          <>
+            {filterBtn && <div className="ranking__bar">{filterBtn}</div>}
+            {shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
+          </>
         )}
       </header>
 
-      <AnimatePresence>
-        {sharing && <ShareRanking all={users ?? []} shown={shown} college={college} meId={session?.user.id} onClose={() => setSharing(false)} />}
-      </AnimatePresence>
+      {createPortal(
+        <AnimatePresence>
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} onClose={() => setSharing(false)} />}
+        </AnimatePresence>,
+        document.querySelector('.app') ?? document.body,
+      )}
 
       <CommentsInbox comments={comments} onDismiss={dismissComment} onOpen={(u) => openProfile(u)} />
 

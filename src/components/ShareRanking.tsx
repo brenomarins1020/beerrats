@@ -134,23 +134,40 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
-export function ShareRanking({ all, shown, college, meId, onClose }: { all: User[]; shown: User[]; college: string | null; meId?: string; onClose: () => void }) {
-  const [blob, setBlob] = useState<Blob | null>(null)
-  const [url, setUrl] = useState('')
-  const name = `beerrats-ranking-${new Date().toISOString().slice(0, 10)}.png`
-
+// Gera a foto sempre que o ranking muda (pra já mostrar a prévia no botão)
+export function useRankingImage(on: boolean, all: User[] | null, shown: User[], college: string | null, meId?: string) {
+  const [img, setImg] = useState<{ blob: Blob; url: string } | null>(null)
+  const key = on && all ? JSON.stringify([college, meId, shown.slice(0, 5).map((u) => [u.id, u.points, u.quentes, u.avatar_url]), all.find((u) => u.id === meId)]) : ''
   useEffect(() => {
-    let u = ''
-    drawRanking(all, shown, college, meId).then((b) => {
-      u = URL.createObjectURL(b); setBlob(b); setUrl(u)
-      // Fora do iPhone já baixa direto. No iPhone: segura na foto → "Adicionar às Fotos", ou Compartilhar → "Salvar Imagem".
-      if (!isIOS) { const a = document.createElement('a'); a.href = u; a.download = name; a.click() }
-    })
-    return () => { if (u) URL.revokeObjectURL(u) }
+    if (!key || !all) return
+    let dead = false
+    const t = setTimeout(() => drawRanking(all, shown, college, meId).then((blob) => {
+      if (dead) return
+      setImg((old) => { if (old) URL.revokeObjectURL(old.url); return { blob, url: URL.createObjectURL(blob) } })
+    }).catch(() => {}), 300)
+    return () => { dead = true; clearTimeout(t) }
+  }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
+  return img
+}
+
+// Botão 16:9 com a prévia da foto
+export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () => void }) {
+  return (
+    <button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar meu ranking">
+      {url ? <img src={url} alt="" /> : <span className="rcard__wait"><Spinner /></span>}
+      <span className="rcard__label">📸 Compartilhar meu ranking</span>
+    </button>
+  )
+}
+
+export function ShareRanking({ blob, url, onClose }: { blob: Blob; url: string; onClose: () => void }) {
+  const name = `beerrats-ranking-${new Date().toISOString().slice(0, 10)}.png`
+  useEffect(() => {
+    // Fora do iPhone já baixa direto. No iPhone: segura na foto → "Adicionar às Fotos", ou Compartilhar → "Salvar Imagem".
+    if (!isIOS) { const a = document.createElement('a'); a.href = url; a.download = name; a.click() }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
 
   const share = async () => {
-    if (!blob) return
     buzz(8)
     const file = new File([blob], name, { type: 'image/png' })
     if (navigator.canShare?.({ files: [file] })) {
@@ -159,13 +176,14 @@ export function ShareRanking({ all, shown, college, meId, onClose }: { all: User
   }
 
   return (
-    <motion.div className="sheet-backdrop" onClick={onClose} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-      <motion.div className="sheet rshare" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
-        <span className="sheet__grip" />
-        <div className="rshare__img">{url ? <img src={url} alt="Ranking do Beer Rats" /> : <Spinner />}</div>
-        <p className="rshare__hint">{isIOS ? 'Segura na foto pra salvar na galeria 📲' : 'Foto salva ✅'}</p>
-        <button className="btn btn--primary btn--block" disabled={!blob} onClick={share}>Compartilhar 📤</button>
-      </motion.div>
+    <motion.div className="rshare" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+      <motion.img className="rshare__img" src={url} alt="Meu ranking no Beer Rats"
+        initial={{ scale: 0.92, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} exit={{ scale: 0.92, opacity: 0 }} transition={{ duration: 0.25, ease: [0.3, 0, 0.2, 1] }} />
+      <p className="rshare__hint">{isIOS ? 'Segura na foto pra salvar na galeria 📲' : 'Foto salva ✅'}</p>
+      <div className="rshare__btns">
+        <button className="btn rshare__back" onClick={() => { buzz(6); onClose() }}>Voltar</button>
+        <button className="btn btn--primary" onClick={share}>Compartilhar 📤</button>
+      </div>
     </motion.div>
   )
 }
