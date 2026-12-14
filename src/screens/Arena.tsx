@@ -24,6 +24,21 @@ const preload = (url: string) => {
   i.src = url
 }
 
+// Preview (?preview=arena): uma foto de exemplo com 3 comentários, só na tela de quem abriu o link
+const DEMO = new URLSearchParams(location.search).get('preview') === 'arena'
+const ago = (min: number) => new Date(Date.now() - min * 60000).toISOString()
+const DEMO_POST: Post = {
+  id: 'demo-1', image_url: '/rat-hero.jpg', caption: 'Só uma pra relaxar 🍺', created_at: '2026-12-14T21:47:00Z',
+  author: { id: 'demo-u', username: 'rato_de_bar', college: 'Unicamp', avatar_url: '/rat-square.jpg' },
+  quentes: 0, geladas: 0, my_vote: null,
+}
+const DEMO_COMMENTS: PostComment[] = [
+  { id: 'dc1', body: 'Isso aí é água com gás né 😂', created_at: ago(12), author: { id: 'd1', username: 'ratao', avatar_url: null } },
+  { id: 'dc2', body: 'Quarta-feira e já tá assim? Me chama na próxima que eu levo o petisco', created_at: ago(6), author: { id: 'd2', username: 'ceva_gelada', avatar_url: null } },
+  { id: 'dc3', body: 'Copo americano raiz 👏', created_at: ago(1), author: { id: 'd3', username: 'bebum', avatar_url: null } },
+]
+const isDemo = (id: string) => id.startsWith('demo')
+
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
@@ -51,7 +66,9 @@ export function Arena() {
     setFlyer({ id, text, fromTop: from.top - top })
     const wait = new Promise((r) => setTimeout(r, 600))
     try {
-      const c = await api.addPostComment(session.token, post.id, text)
+      const c = isDemo(post.id)
+        ? { id: 'dc' + id, body: text, created_at: new Date().toISOString(), author: { id: session.user.id, username: session.user.username, avatar_url: session.user.avatar_url ?? null } }
+        : await api.addPostComment(session.token, post.id, text)
       await wait
       landed.current = c.id
       setCmap((m) => ({ ...m, [post.id]: [...(m[post.id] ?? []), c] }))
@@ -63,6 +80,7 @@ export function Arena() {
   }
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
+  const refreshKey0 = useRef(refreshKey)
 
   const fetchMore = useCallback(async () => {
     if (!session || fetching.current) return
@@ -83,7 +101,13 @@ export function Arena() {
   }, [session])
 
   // Busca ao abrir, quando alguém posta (refreshKey) e sempre que volta pra Arena com a fila vazia
-  useEffect(() => { fetchMore() }, [refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (DEMO && refreshKey === refreshKey0.current) {
+      setCmap((m) => ({ ...m, [DEMO_POST.id]: DEMO_COMMENTS }))
+      setQueue([DEMO_POST])
+    }
+    fetchMore()
+  }, [refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab === 'arena' && queue && queue.length < 3) fetchMore() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Recarregar: gira o ícone, busca tudo de novo e troca as fotos sem piscar a tela
@@ -115,13 +139,13 @@ export function Arena() {
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
     setQueue((q) => (q ?? []).slice(1))
     setArenaCount((n) => n - 1)
-    api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
+    if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
     if (queue.length <= 4) fetchMore()
   }
 
   const topId = queue?.[0]?.id
   useEffect(() => {
-    if (!session || !topId || cmap[topId]) return
+    if (!session || !topId || cmap[topId] || isDemo(topId)) return
     api.postComments(session.token, topId)
       .then((c) => setCmap((m) => ({ ...m, [topId]: Array.isArray(c) ? c : [] })))
       .catch(() => {})
@@ -162,7 +186,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { buzz(8); setChat(p) }} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { if (isDemo(p.id)) return; buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -242,7 +266,10 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed }: { 
             <IconChat size={22} />
             {!!comments?.length && <span className="card__chat-n">{comments.length}</span>}
           </button>
-          {!!comments?.length && (
+        </>
+      )}
+      <div className="card__info">
+        {top && !!comments?.length && (
             <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onList}>
               {comments.slice(-3).map((c, i) => (
                 <motion.div key={c.id} className="floaty" layout="position"
@@ -255,9 +282,6 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed }: { 
               ))}
             </div>
           )}
-        </>
-      )}
-      <div className="card__info">
         <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>
         <div className="card__author">
           <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
@@ -305,14 +329,22 @@ function VoteFx({ dir, onDone }: { dir: Dir; onDone: () => void }) {
 function Flyer({ text, fromTop, name, avatar }: { text: string; fromTop: number; name: string; avatar: string | null }) {
   const el = useRef<HTMLDivElement>(null)
   const [dy, setDy] = useState<number | null>(null)
+  const [top, setTop] = useState<number | null>(null)
   useLayoutEffect(() => {
-    const r = el.current!.getBoundingClientRect()
-    const top = el.current!.offsetParent?.getBoundingClientRect().top ?? 0
-    setDy(fromTop - (r.top - top))
+    const box = el.current!.offsetParent!.getBoundingClientRect()
+    const h = el.current!.getBoundingClientRect().height
+    // pousa logo abaixo dos balões da foto de cima (ou logo acima do horário, se ainda não tem balão)
+    const last = <T extends Element>(q: string) => { const l = document.querySelectorAll<T>(q); return l[l.length - 1] }
+    const fl = last('.arena .card__info .floaties')
+    const slot = last('.arena .card__slot')
+    const bottom = fl ? fl.getBoundingClientRect().bottom : slot ? slot.getBoundingClientRect().top - 12 : box.bottom - 192
+    const t = bottom - box.top - h
+    setTop(t)
+    setDy(fromTop - t)
   }, [fromTop])
   return (
     <motion.div ref={el} className="floaty floaty--flyer"
-      style={{ visibility: dy === null ? 'hidden' : 'visible' }}
+      style={{ visibility: dy === null ? 'hidden' : 'visible', top: top ?? undefined }}
       initial={false}
       animate={dy === null ? { y: 0 } : { y: [dy, -10, 0], scale: [1.04, 1.02, 1] }}
       transition={{ duration: 0.6, times: [0, 0.75, 1], ease: 'easeOut' }}>
