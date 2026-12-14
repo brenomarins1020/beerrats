@@ -11,6 +11,7 @@ export type User = {
   points: number
   rank: number
   streak?: number
+  max_streak?: number
 }
 
 export type Author = Pick<User, 'id' | 'username' | 'college' | 'avatar_url' | 'streak'>

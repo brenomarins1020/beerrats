@@ -4,6 +4,7 @@ import type { User } from '../lib/types'
 import { fmtPts } from '../lib/points'
 import { buzz } from '../lib/haptics'
 import { Spinner } from './BeerLoader'
+import { PREVIEW_FOGO } from '../lib/preview'
 
 // Foto pronta (formato story 9:16) com o ranking e os números do app, pra mandar pros amigos
 const W = 1080, H = 1920
@@ -128,7 +129,9 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
       [`📸 ${me.posts}`, me.posts === 1 ? 'foto postada' : 'fotos postadas'],
       [`👍 ${me.quentes}`, 'no ponto recebidos'],
       [`🏆 ${myPos}º`, `de ${all.length} ratos`],
-      [colPos ? `🎓 ${colPos}º` : `👎 ${me.geladas}`, colPos ? `na ${me.college}` : 'xoxas recebidas'],
+      PREVIEW_FOGO
+        ? [`🔥 ${me.max_streak ?? 0} ${(me.max_streak ?? 0) === 1 ? 'dia' : 'dias'}`, 'maior sequência']
+        : [colPos ? `🎓 ${colPos}º` : `👎 ${me.geladas}`, colPos ? `na ${me.college}` : 'xoxas recebidas'],
     ]
     const cw = (W - 140 - 24) / 2, ch = 128
     stats.forEach(([bigTxt, small], i) => {
