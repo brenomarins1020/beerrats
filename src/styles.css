@@ -679,13 +679,16 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 /* ───── Preview: compartilhar ranking ───── */
 .ranking__bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
 .ranking__bar .filter-btn { flex: none; height: 46px; padding: 0 14px; font-size: 13px; max-width: 42%; }
-.rcard { position: relative; display: block; width: 100%; aspect-ratio: 16 / 9; margin-top: 12px; border-radius: 20px; overflow: hidden; background: var(--bg-2); border: 2px solid rgba(242, 179, 61, 0.55); box-shadow: 0 10px 26px rgba(242, 179, 61, 0.16); padding: 0; }
-.rcard img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 15%; }
-.rcard__wait { position: absolute; inset: 0; display: grid; place-items: center; }
-.rcard__label { position: absolute; left: 0; right: 0; bottom: 0; padding: 44px 12px 12px; font-weight: 800; font-size: 15px; color: #fff; text-align: center; background: linear-gradient(180deg, transparent, rgba(18, 11, 6, 0.92) 60%); text-shadow: 0 1px 6px rgba(0, 0, 0, 0.6); }
 .rshare { position: absolute; inset: 0; z-index: 400; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: calc(16px + var(--safe-t)) 18px calc(16px + var(--safe-b)); background: #120b06; }
 .rshare__img { flex: 0 1 auto; min-height: 0; max-height: calc(100% - 110px); max-width: 100%; border-radius: 18px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); -webkit-touch-callout: default; user-select: auto; }
 .rshare__btns { display: flex; gap: 10px; width: 100%; }
 .rshare__btns .btn { flex: 1; }
 .rshare__back { background: rgba(255, 255, 255, 0.08); color: var(--text); border: 1px solid var(--line); }
 .rshare__hint { margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
+
+.ranking__head { position: relative; }
+.rcard { position: absolute; top: calc(12px + var(--safe-t)); right: 16px; z-index: 5; width: 74px; padding: 3px; border-radius: 14px; background: var(--quente); box-shadow: 0 8px 20px rgba(47, 196, 126, 0.35); display: flex; flex-direction: column; gap: 3px; }
+.rcard__pic { display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 16; border-radius: 11px; overflow: hidden; background: var(--bg-2); }
+.rcard__pic img { width: 100%; height: 100%; object-fit: cover; }
+.rcard__pic .beerloader, .rcard__pic > * { max-width: 100%; }
+.rcard__label { font-size: 9.5px; line-height: 1.15; font-weight: 800; color: #fff; text-align: center; padding: 1px 0 2px; }

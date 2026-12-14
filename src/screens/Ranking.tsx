@@ -62,6 +62,7 @@ export function Ranking() {
   return (
     <div className="screen screen--scroll ranking">
       <header className="ranking__head">
+        {PREVIEW_ARENA && shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
         <div className="ranking__title">
           <h1>Ranking</h1>
           {!PREVIEW_ARENA && filterBtn}
@@ -70,7 +71,7 @@ export function Ranking() {
         {PREVIEW_ARENA && (
           <>
             {filterBtn && <div className="ranking__bar">{filterBtn}</div>}
-            {shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
+
           </>
         )}
       </header>

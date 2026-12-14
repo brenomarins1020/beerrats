@@ -150,13 +150,15 @@ export function useRankingImage(on: boolean, all: User[] | null, shown: User[], 
   return img
 }
 
-// Botão 16:9 com a prévia da foto
+// Botãozinho 9:16 verde (canto de cima) com a prévia da foto, pulando de leve
 export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () => void }) {
   return (
-    <button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar meu ranking">
-      {url ? <img src={url} alt="" /> : <span className="rcard__wait"><Spinner /></span>}
-      <span className="rcard__label">📸 Compartilhar meu ranking</span>
-    </button>
+    <motion.button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar meu ranking"
+      animate={{ y: [0, -6, 0, -3, 0] }} transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 1.4, ease: 'easeOut' }}
+      whileTap={{ scale: 0.92 }}>
+      <span className="rcard__pic">{url ? <img src={url} alt="" /> : <Spinner />}</span>
+      <span className="rcard__label">Compartilhar<br />meu ranking</span>
+    </motion.button>
   )
 }
 
