@@ -52,26 +52,34 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
   const byId = new Map(comments.map((c) => [c.id, c]))
   const list = order.map((id) => byId.get(id)!).filter(Boolean)
 
-  // Lista no topo + puxar mais pra baixo = fecha e volta pra foto
+  // Só sai se o gesto COMEÇAR com a lista já no topo: rolar até o topo trava;
+  // daí um novo puxão pra baixo (curtinho) fecha e volta pra foto.
   const pull = useMotionValue(0)
+  const sheetRef = useRef<HTMLDivElement>(null)
   useEffect(() => {
-    const el = listRef.current
-    if (!el) return
-    let y0 = 0, pulling = false
-    const start = (e: TouchEvent) => { y0 = e.touches[0].clientY; pulling = false }
-    const move = (e: TouchEvent) => {
-      const dy = e.touches[0].clientY - y0
-      if (el.scrollTop <= 0 && dy > 0) {
-        if (!pulling) { pulling = true; y0 = e.touches[0].clientY; return }
-        e.preventDefault()
-        pull.set(dy * 0.6)
-      } else if (pulling) { pulling = false; pull.set(0) }
+    const el = sheetRef.current, list = listRef.current
+    if (!el || !list) return
+    let y0 = 0, t0 = 0, armed = false, pulling = false
+    const start = (e: TouchEvent) => {
+      y0 = e.touches[0].clientY; t0 = e.timeStamp; pulling = false
+      armed = !list.contains(e.target as Node) || list.scrollTop <= 0
     }
-    const end = () => {
+    const move = (e: TouchEvent) => {
+      if (!armed) return
+      const dy = e.touches[0].clientY - y0
+      if (!pulling) {
+        if (dy > 4) pulling = true
+        else { if (dy < -4) armed = false; return }
+      }
+      e.preventDefault()
+      pull.set(Math.max(0, e.touches[0].clientY - y0))
+    }
+    const end = (e: TouchEvent) => {
       if (!pulling) return
       pulling = false
-      if (pull.get() > 70) { buzz(8); onClose() }
-      else animate(pull, 0, { type: 'spring', stiffness: 400, damping: 32 })
+      const d = pull.get(), v = d / Math.max(1, e.timeStamp - t0)
+      if (d > 40 || (d > 12 && v > 0.35)) { buzz(8); onClose() }
+      else animate(pull, 0, { type: 'spring', stiffness: 500, damping: 34 })
     }
     el.addEventListener('touchstart', start, { passive: true })
     el.addEventListener('touchmove', move, { passive: false })
@@ -94,8 +102,10 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
               exit={{ width: size.w, height: size.h, borderRadius: 0, transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}
               transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }} />
           </motion.div>
+          <motion.div className="cview__backdrop" style={{ top: photoH }}
+            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.25 }} />
           <motion.div className="cview__pullwrap" style={{ y: pull }}>
-          <motion.div className="cview__sheet" style={{ top: photoH }}
+          <motion.div className="cview__sheet" ref={sheetRef} style={{ top: photoH }}
             initial={{ y: size.h }} animate={{ y: 0 }} exit={{ y: size.h, transition: { duration: 0.26 } }}
             transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }}>
             <div className="cview__inner">

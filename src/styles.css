@@ -611,7 +611,7 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ptimer__photo { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; background: #e0201c; color: #fff; font-weight: 900; font-size: 12.5px; letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(224, 32, 28, 0.55); }
 
 /* ───── Preview: info no topo, horário branco, joinhas nos cantos ───── */
-.card__top { position: absolute; left: 18px; right: 18px; top: calc(var(--safe-t) + 140px); color: #fff; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
+.card__top { position: absolute; left: 18px; right: 18px; top: calc(var(--safe-t) + 76px); color: #fff; pointer-events: none; text-shadow: 0 1px 8px rgba(0, 0, 0, 0.6); }
 .card__top p { margin: 8px 0 0; font-size: 15px; line-height: 1.4; }
 .card__time { display: block; margin-top: 4px; font-size: 13px; font-weight: 700; color: #fff; opacity: 0.92; }
 .arena__actions--corners { justify-content: space-between; padding-left: 22px; padding-right: 22px; }
@@ -670,3 +670,4 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .cview__pullwrap { position: absolute; inset: 0; pointer-events: none; }
 .cview__pullwrap > .cview__sheet { pointer-events: auto; }
 .arena__actions.is-gone { display: none; }
+.cview__backdrop { position: absolute; left: 0; right: 0; bottom: 0; background: #000; }
