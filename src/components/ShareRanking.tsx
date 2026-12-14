@@ -142,7 +142,7 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
   ctx.textAlign = 'center'; ctx.fillStyle = AMBER; ctx.font = `700 36px ${DISPLAY}`
   ctx.fillText('Bora pro bar → beerrats.vercel.app', W / 2, H - 56)
 
-  return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/png'))
+  return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/jpeg', 0.92))
 }
 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
@@ -175,10 +175,10 @@ export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () =
   )
 }
 
-export function ShareRanking({ blob: blob0, url: url0, redraw, onClose }: { blob: Blob; url: string; redraw: (t: Theme) => Promise<Blob>; onClose: () => void }) {
+export function ShareRanking({ blob: blob0, url: url0, redraw, username, onClose }: { blob: Blob; url: string; redraw: (t: Theme) => Promise<Blob>; username?: string; onClose: () => void }) {
   const [theme, setTheme] = useState(THEMES[0].id)
   const [img, setImg] = useState({ blob: blob0, url: url0 })
-  const name = `beerrats-ranking-${new Date().toISOString().slice(0, 10)}.png`
+  const name = username ? `Ranking do ${username}.jpg` : 'Ranking Beer Rats.jpg'
   useEffect(() => {
     // Fora do iPhone já baixa direto. No iPhone: Compartilhar → "Salvar Imagem".
     if (!isIOS) { const a = document.createElement('a'); a.href = url0; a.download = name; a.click() }
@@ -196,9 +196,9 @@ export function ShareRanking({ blob: blob0, url: url0, redraw, onClose }: { blob
 
   const share = async () => {
     buzz(8)
-    const file = new File([img.blob], name, { type: 'image/png' })
+    const file = new File([img.blob], name, { type: 'image/jpeg' })
     if (navigator.canShare?.({ files: [file] })) {
-      try { await navigator.share({ files: [file], text: 'Olha quem tá bebendo mais no Beer Rats 🍺 beerrats.vercel.app' }) } catch { /* cancelou */ }
+      try { await navigator.share({ files: [file] }) } catch { /* cancelou */ }
     } else { const a = document.createElement('a'); a.href = img.url; a.download = name; a.click() }
   }
 

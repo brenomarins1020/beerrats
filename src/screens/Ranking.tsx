@@ -78,7 +78,7 @@ export function Ranking() {
 
       {createPortal(
         <AnimatePresence>
-          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, college, session?.user.id, t)} onClose={() => setSharing(false)} />}
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, college, session?.user.id, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
         </AnimatePresence>,
         document.querySelector('.app') ?? document.body,
       )}
