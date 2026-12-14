@@ -137,3 +137,8 @@ export const IconSend = ({ size, ...p }: P) => (
     <path d="M22 2 15 22l-4-9-9-4z" />
   </svg>
 )
+export const IconHeart = ({ size, filled, ...p }: P & { filled?: boolean }) => (
+  <svg {...base(size)} {...p} fill={filled ? 'currentColor' : 'none'}>
+    <path d="M12 20.5s-7.5-4.6-9.3-9.2C1.4 8 3.6 4.5 7.1 4.5c2 0 3.6 1.1 4.9 2.9 1.3-1.8 2.9-2.9 4.9-2.9 3.5 0 5.7 3.5 4.4 6.8-1.8 4.6-9.3 9.2-9.3 9.2z" />
+  </svg>
+)

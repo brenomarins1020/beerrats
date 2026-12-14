@@ -29,4 +29,8 @@ export type Session = { token: string; user: User }
 
 export type Comment = { id: string; body: string; created_at: string; author: Pick<User, 'id' | 'username' | 'avatar_url'> }
 
-export type PostComment = Comment
+export type PostComment = Omit<Comment, 'author'> & {
+  likes?: number
+  liked?: boolean
+  author: Comment['author'] & { college?: string | null; quentes?: number }
+}

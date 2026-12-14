@@ -9,7 +9,7 @@ import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { Empty } from '../components/Empty'
 import { PostComments } from '../components/PostComments'
-import { WheelComments, type Fly } from '../components/WheelComments'
+import { CommentsView, TopComment } from '../components/CommentsView'
 import { QuickComment, type QuickCommentHandle } from '../components/QuickComment'
 import { PostTimer, slotOf } from '../components/PostTimer'
 import { IconChat, IconRefresh, IconShare, IconThumbDown, IconThumbUp } from '../components/Icons'
@@ -34,16 +34,22 @@ const DEMO_POST: Post = {
   author: { id: 'demo-u', username: 'rato_de_bar', college: 'Unicamp', avatar_url: '/rat-square.jpg' },
   quentes: 0, geladas: 0, my_vote: null,
 }
-const DEMO_COMMENTS: PostComment[] = [
-  { id: 'dc1', body: 'Isso aí é água com gás né 😂', created_at: ago(12), author: { id: 'd1', username: 'ratao', avatar_url: null } },
-  { id: 'dc2', body: 'Quarta-feira e já tá assim? Me chama na próxima que eu levo o petisco', created_at: ago(6), author: { id: 'd2', username: 'ceva_gelada', avatar_url: null } },
-  { id: 'dc3', body: 'Copo americano raiz 👏', created_at: ago(1), author: { id: 'd3', username: 'bebum', avatar_url: null } },
-]
-const DEMO_MORE: PostComment[] = [
-  ['xoxinha', 'Primeira do dia ou décima?'], ['pinguço', 'Saideira é a décima, né?'], ['rata_de_bar', 'Essa tá mais quente que o sol'],
-  ['leaozinho', 'Bora marcar sexta'], ['zé_ceva', 'Vou dar no ponto só pela coragem'],
-].map(([u, b], i) => ({ id: 'dm' + i, body: b, created_at: ago(60 - i * 8), author: { id: 'dm' + i, username: u, avatar_url: null } }))
-// Roleta de comentários: por enquanto só na preview
+type Ex = [string, string, string, number, number, number] // usuário, comentário, faculdade, no ponto, curtidas, minutos atrás
+const ex = (l: Ex[]): PostComment[] => l.map(([u, b, col, q, likes, min], i) => ({
+  id: 'dc' + i, body: b, created_at: ago(min), likes, liked: false,
+  author: { id: 'd' + i, username: u, avatar_url: null, college: col, quentes: q },
+}))
+const DEMO_COMMENTS: PostComment[] = ex([
+  ['ratao', 'Isso aí é água com gás né 😂', 'Unicamp', 23, 41, 50],
+  ['ceva_gelada', 'Quarta-feira e já tá assim? Me chama na próxima que eu levo o petisco', 'USP', 12, 17, 35],
+  ['bebum', 'Copo americano raiz 👏', 'PUC-Campinas', 7, 9, 20],
+  ['xoxinha', 'Primeira do dia ou décima?', 'Unicamp', 3, 4, 14],
+  ['pinguço', 'Saideira é a décima, né?', 'Mackenzie', 15, 2, 9],
+  ['rata_de_bar', 'Essa tá mais quente que o sol', 'Unesp', 1, 0, 6],
+  ['leaozinho', 'Bora marcar sexta', 'Unicamp', 9, 1, 3],
+  ['zé_ceva', 'Vou dar no ponto só pela coragem', 'Fatec', 4, 0, 1],
+])
+// Comentários estilo Instagram: por enquanto só na preview
 const WHEEL = DEMO
 const DEMO_NEW: Post = {
   id: 'demo-2', image_url: '/rat-square.jpg', caption: 'Chegou a nova! 🍻', created_at: '2026-12-14T23:12:00Z',
@@ -70,22 +76,28 @@ export function Arena() {
   const arenaRef = useRef<HTMLDivElement>(null)
   const [flyer, setFlyer] = useState<{ id: number; text: string; fromTop: number } | null>(null)
   const landed = useRef<string | null>(null)
-  const fly = useRef<Fly | null>(null)
+  const [view, setView] = useState<Post | null>(null)
 
   // Manda o comentário: ele sobe voando até os balõezinhos da foto
   const sendQuick = async (text: string, from: DOMRect) => {
-    const post = queue?.[0]
+    const post = view ?? queue?.[0]
     if (!session || !post) return
     const top = arenaRef.current?.getBoundingClientRect().top ?? 0
     const id = Date.now()
     buzz([10, 30, 10])
     if (WHEEL) {
-      const temp: PostComment = { id: 'tmp' + id, body: text, created_at: new Date().toISOString(), author: { id: session.user.id, username: session.user.username, avatar_url: session.user.avatar_url ?? null } }
-      fly.current = { id: temp.id, fromY: from.top + from.height / 2 }
+      const u = session.user
+      const temp: PostComment = { id: 'tmp' + id, body: text, created_at: new Date().toISOString(), likes: 0, liked: false,
+        author: { id: u.id, username: u.username, avatar_url: u.avatar_url ?? null, college: u.college, quentes: u.quentes } }
       setCmap((m) => ({ ...m, [post.id]: [...(m[post.id] ?? []), temp] }))
       if (isDemo(post.id)) return
-      try { await api.addPostComment(session.token, post.id, text) }
-      catch (e) { toast((e as Error).message, 'gelada'); setCmap((m) => ({ ...m, [post.id]: (m[post.id] ?? []).filter((c) => c.id !== temp.id) })) }
+      try {
+        const c = await api.addPostComment(session.token, post.id, text)
+        setCmap((m) => ({ ...m, [post.id]: (m[post.id] ?? []).map((x) => (x.id === temp.id ? c : x)) }))
+      } catch (e) {
+        toast((e as Error).message, 'gelada')
+        setCmap((m) => ({ ...m, [post.id]: (m[post.id] ?? []).filter((c) => c.id !== temp.id) }))
+      }
       return
     }
     setFlyer({ id, text, fromTop: from.top - top })
@@ -102,6 +114,14 @@ export function Arena() {
     } finally {
       setFlyer((f) => (f?.id === id ? null : f))
     }
+  }
+  // Curtir comentário (coração): muda na hora e salva
+  const likeComment = (postId: string, cid: string, like: boolean) => {
+    setCmap((m) => ({ ...m, [postId]: (m[postId] ?? []).map((c) => c.id === cid ? { ...c, liked: like, likes: Math.max(0, (c.likes ?? 0) + (like ? 1 : -1)) } : c) }))
+    if (!session || isDemo(postId) || cid.startsWith('tmp')) return
+    api.likePostComment(session.token, cid, like)
+      .then((r) => setCmap((m) => ({ ...m, [postId]: (m[postId] ?? []).map((c) => c.id === cid ? { ...c, ...r } : c) })))
+      .catch(() => {})
   }
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
@@ -128,7 +148,7 @@ export function Arena() {
   // Busca ao abrir, quando alguém posta (refreshKey) e sempre que volta pra Arena com a fila vazia
   useEffect(() => {
     if (DEMO && refreshKey === refreshKey0.current) {
-      setCmap((m) => ({ ...m, [DEMO_POST.id]: [...DEMO_MORE, ...DEMO_COMMENTS] }))
+      setCmap((m) => ({ ...m, [DEMO_POST.id]: DEMO_COMMENTS }))
       setQueue([DEMO_POST])
     }
     fetchMore()
@@ -242,7 +262,7 @@ export function Arena() {
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
-              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} fly={fly} onChat={() => { buzz(8); qc.current?.open() }} onList={() => { if (isDemo(p.id)) return; buzz(8); setChat(p) }} />
+              <SwipeCard key={p.id} post={p} depth={queue.indexOf(p)} onVote={vote} comments={cmap[p.id]} landed={landed} onChat={() => { buzz(8); if (WHEEL) setView(p); else qc.current?.open() }} onOpen={() => { buzz(8); setView(p) }} onList={() => { if (isDemo(p.id)) return; buzz(8); setChat(p) }} />
             ))}
           </AnimatePresence>
         )}
@@ -259,6 +279,12 @@ export function Arena() {
         </motion.button>
       </div>
 
+      <AnimatePresence>
+        {view && (
+          <CommentsView key={view.id} post={view} comments={cmap[view.id] ?? []} me={session?.user.id ?? ''}
+            onClose={() => setView(null)} onLike={(cid, like) => likeComment(view.id, cid, like)} onCompose={() => qc.current?.open()} />
+        )}
+      </AnimatePresence>
       <QuickComment ref={qc} onSend={sendQuick} onClose={() => {}} />
       {flyer && <Flyer key={flyer.id} text={flyer.text} fromTop={flyer.fromTop} name={session?.user.username ?? ''} avatar={session?.user.avatar_url ?? null} />}
 
@@ -277,7 +303,7 @@ export function Arena() {
   )
 }
 
-function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null>; fly: React.MutableRefObject<Fly | null> }) {
+function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, landed }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; onOpen: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null> }) {
   const slot = slotOf(post.created_at)
   const author = (
     <>
@@ -337,8 +363,8 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly 
           </button>
         </>
       )}
+      {top && WHEEL && !!comments?.length && <TopComment comments={comments} onOpen={onOpen} />}
       <div className="card__info">
-        {top && WHEEL && !!comments?.length && <WheelComments comments={comments} fly={fly} onTap={onList} />}
         {top && !WHEEL && !!comments?.length && (
             <div className="floaties" onPointerDownCapture={(e) => e.stopPropagation()} onClick={onList}>
               {comments.slice(-3).map((c, i) => (

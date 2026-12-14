@@ -58,6 +58,7 @@ export const api = {
   postVotes: (token: string, id: string) => rpc<{ username: string; avatar_url: string | null; ponto: boolean; created_at: string }[]>('br_post_votes', { p_token: token, p_post_id: id }),
   postComments: (token: string, id: string) => rpc<PostComment[]>('br_post_comments', { p_token: token, p_post_id: id }),
   addPostComment: (token: string, id: string, body: string) => rpc<PostComment>('br_add_post_comment', { p_token: token, p_post_id: id, p_body: body }),
+  likePostComment: (token: string, id: string, like: boolean) => rpc<{ likes: number; liked: boolean }>('br_like_post_comment', { p_token: token, p_id: id, p_like: like }),
   deletePostComment: (token: string, id: string) => rpc<void>('br_delete_post_comment', { p_token: token, p_id: id }),
   deletePost: (token: string, id: string) => rpc<void>('br_delete_post', { p_token: token, p_post_id: id }),
   feed: (token: string | null, mode: 'recent' | 'hot', limit = 12, offset = 0) =>
