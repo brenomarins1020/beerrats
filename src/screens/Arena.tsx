@@ -192,7 +192,7 @@ export function Arena() {
         </motion.button>
       </header>
 
-      <PostTimer />
+      <PostTimer photo={DEMO && queue?.[0] ? { id: queue[0].id, at: queue[0].created_at } : undefined} />
 
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
@@ -300,7 +300,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, comments, landed, fly 
               ))}
             </div>
           )}
-        <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>
+        {!DEMO && <span className="card__slot">{slot.icon} {slot.label.toUpperCase()} · {slot.time}</span>}
         <div className="card__author">
           <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
           <div>

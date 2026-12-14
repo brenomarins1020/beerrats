@@ -606,3 +606,6 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .wheel__item { position: absolute; top: 0; max-width: 64%; margin-top: -19px; transform-origin: 100% 50%; pointer-events: none; will-change: transform; }
 .wheel__item .floaty__in { padding: 5px 10px 5px 5px; }
 .wheel__item .floaty__in p { font-size: 12px !important; -webkit-line-clamp: 1; white-space: nowrap; text-overflow: ellipsis; display: block; }
+/* Preview: horário da foto dentro do quadradinho */
+.ptimer__slot { position: relative; }
+.ptimer__photo { position: absolute; inset: 0; display: grid; place-items: center; border-radius: 9px; background: #e0201c; color: #fff; font-weight: 900; font-size: 12.5px; letter-spacing: 0.02em; box-shadow: 0 4px 14px rgba(224, 32, 28, 0.55); }

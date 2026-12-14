@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { AnimatePresence, motion } from 'framer-motion'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
@@ -29,7 +30,8 @@ const clock = (ms: number) => {
   return h > 0 ? `${h}:${p(m)}:${p(s)}` : `${p(m)}:${p(s)}`
 }
 
-export function PostTimer() {
+// photo: foto que está na tela (o horário dela entra no quadradinho certo, em vermelho)
+export function PostTimer({ photo }: { photo?: { id: string; at: string } } = {}) {
   const { session, refreshKey, tab, setPostMenu, canPost } = useStore()
   const [st, setSt] = useState<Status | null>(null)
   const [now, setNow] = useState(() => Date.now())
@@ -61,9 +63,19 @@ export function PostTimer() {
       <div className="ptimer__slots">
         {SLOTS.map((s) => {
           const cur = s.label === st.window
+          const ph = photo && slotOf(photo.at).label === s.label ? slotOf(photo.at) : null
           return (
             <span key={s.label} className={`ptimer__slot ${cur ? (open ? 'is-open' : 'is-used') : ''}`}>
               {s.icon} {s.at}{cur && !open ? ' ✓' : ''}
+              <AnimatePresence>
+                {ph && (
+                  <motion.span key={photo!.id} className="ptimer__photo"
+                    initial={{ y: 70, scale: 1.3, opacity: 0 }} animate={{ y: 0, scale: 1, opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.12 } }}
+                    transition={{ type: 'spring', stiffness: 380, damping: 24, delay: 0.1 }}>
+                    {ph.time.replace(':', 'h')}
+                  </motion.span>
+                )}
+              </AnimatePresence>
             </span>
           )
         })}

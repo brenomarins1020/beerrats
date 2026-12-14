@@ -79,7 +79,7 @@ function Bubble({ c, order, rot, shift, fly }: { c: PostComment; order: number; 
   const right = useTransform(phi, (p) => 14 - R + R * Math.cos(rad(p)))
   const y = useTransform([phi, extraY], ([p, e]: number[]) => R * (Math.sin(rad(p)) - Math.sin(rad(REST))) + e)
   const rotate = useTransform(phi, (p) => -p * 0.3)
-  const opacity = useTransform(phi, (p) => (flying.current ? 1 : Math.max(0, Math.min(1, (p + 34) / 14, (REST + 36 - p) / 18))))
+  const opacity = useTransform(phi, (p) => (flying.current ? 1 : Math.max(0, Math.min(1, (p + 20) / 10, (REST + 36 - p) / 18))))
 
   useLayoutEffect(() => {
     if (!flying.current || !fly.current) return
