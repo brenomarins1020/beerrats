@@ -100,6 +100,13 @@ export function Announce() {
           <h2>Chegaram os comentários 💬</h2>
           <p>Pronto, agora você pode encher o saco do seu amigo comentando.</p>
           <p className="announce__hint">Toca no 💬 em qualquer foto da Arena.</p>
+          <div className="announce__extra">
+            <span className="announce__mini"><img src="/rat-square.jpg" alt="" /></span>
+            <div>
+              <strong>E tem mais: compartilha seu ranking 📸</strong>
+              <p>Toca no botão verde no canto do Ranking e manda pros amigos quem tá bebendo mais.</p>
+            </div>
+          </div>
           <motion.button className="btn btn--primary btn--block" whileTap={{ scale: 0.97 }} onClick={() => close(true)}>Bora comentar 🍺</motion.button>
           <button className="announce__later" onClick={() => close()}>Agora não</button>
         </div>
