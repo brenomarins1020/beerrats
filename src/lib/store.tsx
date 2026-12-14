@@ -136,7 +136,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   // Badges (fotos novas e comentários): atualiza a cada 20s e quando o app volta pra frente
   useEffect(() => {
     if (!token) { setComments([]); return }
-    const tick = () => { refreshArenaCount(); refreshComments() }
+    const tick = () => { refreshArenaCount() }
     tick()
     const id = setInterval(tick, 20000)
     const onVis = () => document.visibilityState === 'visible' && tick()

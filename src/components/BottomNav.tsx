@@ -9,7 +9,7 @@ const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser }
 
 // Barra de baixo: dá pra tocar ou arrastar o dedo — o quadrado amarelo acompanha.
 export function BottomNav() {
-  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, comments, canPost } = useStore()
+  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, canPost } = useStore()
   const ref = useRef<HTMLElement>(null)
   const [w, setW] = useState(0)
   const [hover, setHover] = useState<number | null>(null)
@@ -92,11 +92,6 @@ export function BottomNav() {
             <span className="nav__icon">
               <Icon size={id === 'arena' ? 27 : 24} />
               <AnimatePresence>
-                {id === 'ranking' && comments.length > 0 && (
-                  <motion.span key="cbadge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
-                    {comments.length > 99 ? 99 : comments.length}
-                  </motion.span>
-                )}
                 {id === 'arena' && arenaCount > 0 && (
                   <motion.span key="badge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
                     +{arenaCount > 99 ? 99 : arenaCount}
