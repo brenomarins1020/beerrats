@@ -10,6 +10,8 @@ import { buzz } from '../lib/haptics'
 import { timeAgo } from '../lib/time'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
+import { ShareRanking } from '../components/ShareRanking'
+import { PREVIEW_ARENA } from '../lib/preview'
 
 export function Ranking() {
   const { session, refreshKey, openProfile, tab, comments, dismissComment, refreshComments, toast } = useStore()
@@ -33,6 +35,7 @@ export function Ranking() {
 
   const [college, setCollege] = useState<string | null>(null)
   const [picker, setPicker] = useState(false)
+  const [sharing, setSharing] = useState(false)
   // Só as faculdades que existem no app (de quem já tem conta), da com mais gente pra menos
   const colleges = useMemo(() => {
     const c = new Map<string, number>()
@@ -42,6 +45,14 @@ export function Ranking() {
   useEffect(() => { if (college && !colleges.some((c) => c.n === college)) setCollege(null) }, [colleges, college])
   const shown = college ? (users ?? []).filter((u) => u.college === college) : users ?? []
 
+  const filterBtn = colleges.length > 0 && (
+            <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">
+              <IconFilter size={14} />
+              <span>{college ?? 'Faculdade'}</span>
+              {college && <i onClick={(e) => { e.stopPropagation(); setCollege(null) }} aria-label="Tirar filtro"><IconX size={12} /></i>}
+            </button>
+  )
+
   const podium = shown.slice(0, 3)
   const rest = shown.slice(3)
 
@@ -50,16 +61,22 @@ export function Ranking() {
       <header className="ranking__head">
         <div className="ranking__title">
           <h1>Ranking</h1>
-          {colleges.length > 0 && (
-            <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">
-              <IconFilter size={14} />
-              <span>{college ?? 'Faculdade'}</span>
-              {college && <i onClick={(e) => { e.stopPropagation(); setCollege(null) }} aria-label="Tirar filtro"><IconX size={12} /></i>}
-            </button>
-          )}
+          {!PREVIEW_ARENA && filterBtn}
         </div>
         <p>{college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
+        {PREVIEW_ARENA && (
+          <div className="ranking__bar">
+            {filterBtn}
+            <button className="rshare-btn" disabled={!shown.length} onClick={() => { buzz(8); setSharing(true) }}>
+              📸 Compartilhar ranking
+            </button>
+          </div>
+        )}
       </header>
+
+      <AnimatePresence>
+        {sharing && <ShareRanking all={users ?? []} shown={shown} college={college} meId={session?.user.id} onClose={() => setSharing(false)} />}
+      </AnimatePresence>
 
       <CommentsInbox comments={comments} onDismiss={dismissComment} onOpen={(u) => openProfile(u)} />
 

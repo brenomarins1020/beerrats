@@ -4,7 +4,7 @@ import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
 import { timeAgo } from '../lib/time'
 import { Avatar } from './Avatar'
-import { IconHeart, IconX } from './Icons'
+import { IconHeart, IconThumbUp, IconX } from './Icons'
 
 // Ordem: mais curtidos no topo (desempate: mais novo). Igual Instagram, não reordena enquanto a lista está aberta.
 export const byLikes = (a: PostComment, b: PostComment) =>
@@ -102,8 +102,11 @@ export function CommentsView({ post, comments, me, onClose, onLike, onCompose }:
               exit={{ width: size.w, height: size.h, borderRadius: 0, transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}
               transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }} />
           </motion.div>
-          <motion.div className="cview__backdrop" style={{ top: photoH }}
-            initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, transition: { duration: 0.2 } }} transition={{ duration: 0.25 }} />
+          {/* fundo marrom: some de baixo pra cima junto com a foto voltando (nunca mostra a foto de trás) */}
+          <motion.div className="cview__backdrop"
+            initial={{ top: size.h }} animate={{ top: photoH }}
+            exit={{ top: size.h, transition: { duration: 0.28, ease: [0.4, 0, 0.2, 1] } }}
+            transition={{ duration: 0.34, ease: [0.3, 0, 0.2, 1] }} />
           <motion.div className="cview__pullwrap" style={{ y: pull }}>
           <motion.div className="cview__sheet" ref={sheetRef} style={{ top: photoH }}
             initial={{ y: size.h }} animate={{ y: 0 }} exit={{ y: size.h, transition: { duration: 0.26 } }}
@@ -149,7 +152,7 @@ function Row({ c, onLike }: { c: PostComment; mine: boolean; onLike: (id: string
         <span className="crow__meta">
           <b>@{c.author.username}</b>
           {college && <> · {college}</>}
-          {' · '}<span className="txt-quente">{c.author.quentes ?? 0} no ponto</span>
+          {' · '}<span className="txt-quente crow__ponto">{c.author.quentes ?? 0} <IconThumbUp size={13} color="currentColor" fill="none" /></span>
           <i> · {timeAgo(c.created_at)}</i>
         </span>
         <p>{c.body}</p>

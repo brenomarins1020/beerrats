@@ -670,4 +670,18 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .cview__pullwrap { position: absolute; inset: 0; pointer-events: none; }
 .cview__pullwrap > .cview__sheet { pointer-events: auto; }
 .arena__actions.is-gone { display: none; }
-.cview__backdrop { position: absolute; left: 0; right: 0; bottom: 0; background: #000; }
+.cview__backdrop { position: absolute; left: 0; right: 0; bottom: 0; background: var(--bg-2); }
+/* balão de comentários na altura do comentário de cima */
+.arena .card:has(.topc) .card__chat { bottom: 154px; }
+.crow__ponto { display: inline-flex; align-items: center; gap: 3px; }
+.crow__ponto svg { margin-top: -2px; }
+
+/* ───── Preview: compartilhar ranking ───── */
+.ranking__bar { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.ranking__bar .filter-btn { flex: none; height: 46px; padding: 0 14px; font-size: 13px; max-width: 42%; }
+.rshare-btn { flex: 1; height: 46px; border-radius: 16px; font-weight: 800; font-size: 15px; color: #2a1606; background: linear-gradient(180deg, var(--amber), var(--amber-2)); box-shadow: 0 8px 22px rgba(242, 179, 61, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.4); }
+.rshare-btn:disabled { opacity: 0.5; }
+.rshare { align-items: center; }
+.rshare__img { width: 100%; display: grid; place-items: center; min-height: 200px; }
+.rshare__img img { max-height: 58vh; max-width: 100%; border-radius: 18px; box-shadow: 0 12px 30px rgba(0, 0, 0, 0.5); -webkit-touch-callout: default; user-select: auto; }
+.rshare__hint { margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
