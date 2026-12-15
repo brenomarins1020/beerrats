@@ -11,6 +11,8 @@ import { buzz } from '../lib/haptics'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 import { Fire } from '../components/Streak'
+import { PREVIEW_GRUPOS } from '../lib/preview'
+import { openGroups, useMyGroup } from '../lib/groups'
 import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
 
 export function Ranking() {
@@ -41,9 +43,20 @@ export function Ranking() {
     return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n, q]) => ({ n, q }))
   }, [users])
   useEffect(() => { if (college && !colleges.some((c) => c.n === college)) setCollege(null) }, [colleges, college])
-  const shown = college ? (users ?? []).filter((u) => u.college === college) : users ?? []
+  // Preview de grupos: Geral ou ranking só do meu grupo (membros de exemplo)
+  const group = useMyGroup()
+  const [scope, setScope] = useState<'geral' | 'grupo'>('geral')
+  const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
+  const groupUsers = useMemo(() => (users ?? []).filter((u, i) => u.id === session?.user.id || i % 3 === 1).slice(0, 8), [users, session])
+  const shown = PREVIEW_GRUPOS ? (inGroup ? groupUsers : users ?? []) : college ? (users ?? []).filter((u) => u.college === college) : users ?? []
+  const place = PREVIEW_GRUPOS ? (inGroup ? group!.name : null) : college
 
-  const filterBtn = colleges.length > 0 && (
+  const filterBtn = PREVIEW_GRUPOS ? (
+            <div className="scope">
+              <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
+              <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? `${group.emoji} ${group.name}` : '👥 Entrar num grupo'}</button>
+            </div>
+  ) : colleges.length > 0 && (
             <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">
               <IconFilter size={14} />
               <span>{college ?? 'Faculdade'}</span>
@@ -51,7 +64,7 @@ export function Ranking() {
             </button>
   )
 
-  const rimg = useRankingImage(tab === 'ranking', users, shown, college, session?.user.id)
+  const rimg = useRankingImage(tab === 'ranking', users, shown, place, session?.user.id)
 
   const podium = shown.slice(0, 3)
   const rest = shown.slice(3)
@@ -63,7 +76,7 @@ export function Ranking() {
         <div className="ranking__title">
           <h1>Ranking</h1>
         </div>
-        <p>{college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
+        <p>{inGroup ? `Quem bebe mais no ${group!.name} 🍺` : !PREVIEW_GRUPOS && college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
         {(
           <>
             {filterBtn && <div className="ranking__bar">{filterBtn}</div>}
@@ -74,7 +87,7 @@ export function Ranking() {
 
       {createPortal(
         <AnimatePresence>
-          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, college, session?.user.id, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, place, session?.user.id, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
         </AnimatePresence>,
         document.querySelector('.app') ?? document.body,
       )}
@@ -129,7 +142,7 @@ export function Ranking() {
                   <motion.span layoutId={`av-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
                   <div className="rank-row__who">
                     <strong>@{u.username} <Fire n={u.streak} /></strong>
-                    {u.college && <span>{u.college}</span>}
+                    {u.college && !PREVIEW_GRUPOS && <span>{u.college}</span>}
                   </div>
                   <span className="rank-row__pts"><Pts n={u.points} /> <small>pts</small></span>
                 </motion.li>

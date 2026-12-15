@@ -25,6 +25,7 @@ export type Post = {
   quentes: number
   geladas: number
   my_vote: 'quente' | 'gelada' | null
+  group?: string // preview de grupos: rótulo "só pro grupo"
 }
 
 export type Session = { token: string; user: User }

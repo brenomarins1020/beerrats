@@ -7,3 +7,7 @@ export const PREVIEW_FOGO = /^fogo/.test(pv)
 export const PREVIEW_FOGO_DAY = /^fogo[0-9]+$/.test(pv) ? Number(pv.slice(4)) : 0
 // ?preview=fogosalvar: simula ter perdido o foguinho ontem (5 dias) pra ver o botão de salvar
 export const PREVIEW_FOGO_SAVE = pv === 'fogosalvar'
+
+// Grupos (no lugar de faculdade): ?preview=grupos (quem já tem conta) e ?preview=gruposnovo (criando conta)
+export const PREVIEW_GRUPOS = /^grupos/.test(pv)
+export const PREVIEW_GRUPOS_NOVO = pv === 'gruposnovo'

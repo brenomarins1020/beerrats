@@ -10,10 +10,12 @@ import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { FloatField } from '../components/FloatField'
 import { canonicalCollege } from '../lib/colleges'
 import { IconCamera, IconImage } from '../components/Icons'
+import { GroupPicker } from '../components/Groups'
+import type { Group } from '../lib/groups'
 
-export function Onboarding() {
+export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void } } = {}) {
   const { session, updateUser, setOnboarding, toast } = useStore()
-  const [step, setStep] = useState<0 | 1>(0)
+  const [step, setStep] = useState<0 | 1 | 2>(0)
   const [sheet, setSheet] = useState(false)
   const [raw, setRaw] = useState<File | null>(null)
   const [blob, setBlob] = useState<Blob | null>(null)
@@ -24,10 +26,17 @@ export function Onboarding() {
   const [college, setCollege] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  if (!session) return null
-  const u = session.user
+  if (!session && !pv) return null
+  const u = pv ? { username: pv.username } : session!.user
+
+  // Preview de grupos: no lugar da faculdade vem o passo do grupo (nada é salvo de verdade)
+  const finishPv = (g: Group | null) => {
+    pv?.onDone()
+    toast(g ? `Bem-vindo, @${u.username}! Você tá no ${g.emoji} ${g.name} 🍺` : `Bem-vindo, @${u.username} 🍺`, 'quente')
+  }
 
   const finish = async () => {
+    if (!session) return
     if (college.trim().length < 2) return setError('Coloca sua faculdade')
     setError('')
     setSaving(true)
@@ -47,7 +56,7 @@ export function Onboarding() {
   return (
     <div className="onb">
       <div className="onb__dots">
-        {[0, 1].map((i) => <span key={i} className={step >= i ? 'on' : ''} />)}
+        {(pv ? [0, 1, 2] : [0, 1]).map((i) => <span key={i} className={step >= i ? 'on' : ''} />)}
       </div>
 
       <AnimatePresence mode="popLayout" initial={false}>
@@ -62,6 +71,10 @@ export function Onboarding() {
             <div className="onb__actions">
               <button className="btn btn--primary btn--block" onClick={() => setStep(1)}>{preview ? 'Continuar' : 'Pular por enquanto'}</button>
             </div>
+          </motion.section>
+        ) : step === 2 ? (
+          <motion.section key="s2" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
+            <GroupPicker onDone={finishPv} onSkip={() => finishPv(null)} skipLabel="Pular por enquanto" />
           </motion.section>
         ) : (
           <motion.section key="s1" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
@@ -91,11 +104,11 @@ export function Onboarding() {
                 <motion.button key={id} className={`swatch ${cover === id ? 'is-on' : ''}`} style={{ background: COVERS[id] }} onClick={() => setCover(id)} whileTap={{ scale: 0.88 }} aria-label={id} />
               ))}
             </div>
-            <FloatField label="Sua faculdade" value={college} onChange={setCollege} maxLength={60} autoCapitalize="words" autoComplete="off" />
+            {!pv && <FloatField label="Sua faculdade" value={college} onChange={setCollege} maxLength={60} autoCapitalize="words" autoComplete="off" />}
             <p className="auth__error">{error}</p>
             <div className="onb__actions">
-              <button className="btn btn--primary btn--block" onClick={finish} disabled={saving}>
-                {saving ? <span className="dots"><i /><i /><i /></span> : 'Bora beber 🍺'}
+              <button className="btn btn--primary btn--block" onClick={pv ? () => setStep(2) : finish} disabled={saving}>
+                {saving ? <span className="dots"><i /><i /><i /></span> : pv ? 'Continuar' : 'Bora beber 🍺'}
               </button>
               <button className="btn btn--ghost" onClick={() => setStep(0)} disabled={saving}>Voltar</button>
             </div>

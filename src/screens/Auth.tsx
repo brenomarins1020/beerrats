@@ -26,12 +26,12 @@ async function saveLogin(id: string, password: string) {
   } catch { /* navegador sem suporte: tudo bem */ }
 }
 
-export function Auth() {
+export function Auth({ preview }: { preview?: (username: string) => void } = {}) {
   const { setSession, setOnboarding } = useStore()
   // Se já entrou neste aparelho antes, abre direto no "Entrar" com o usuário preenchido
   const lastUser = localStorage.getItem('br_last_user2') ?? ''
-  const [mode, setMode] = useState<'login' | 'signup'>(lastUser ? 'login' : 'signup')
-  const [username, setUsername] = useState(lastUser)
+  const [mode, setMode] = useState<'login' | 'signup'>(lastUser && !preview ? 'login' : 'signup')
+  const [username, setUsername] = useState(preview ? '' : lastUser)
   const [password, setPassword] = useState('')
   const [confirm, setConfirm] = useState('')
   const [loading, setLoading] = useState(false)
@@ -49,6 +49,7 @@ export function Auth() {
     setError('')
     if (username.length < 3) return setError('Usuário precisa ter pelo menos 3 caracteres')
     if (mode === 'signup' && password.trim() !== confirm.trim()) return setError('As senhas não batem')
+    if (preview) return preview(username) // preview: não cria conta de verdade
     setLoading(true)
     try {
       // Espaço sobrando no começo/fim da senha (comum com teclado/autopreencher) não conta
@@ -67,6 +68,7 @@ export function Auth() {
   return (
     <div className="auth">
       <div className="auth__glow" />
+      {preview && <span className="auth__pvtag">PREVIEW · criando conta (não cria de verdade)</span>}
       {FLOATERS.map((f, i) => (
         <span key={i} className="auth__float" style={{ left: f.x, top: f.y, fontSize: f.s, animationDelay: `-${i * 2.3}s`, animationDuration: `${10 + (i % 3) * 3}s` }}>{f.e}</span>
       ))}

@@ -2,7 +2,8 @@ import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue,
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
-import { PREVIEW_ARENA } from '../lib/preview'
+import { PREVIEW_ARENA, PREVIEW_GRUPOS } from '../lib/preview'
+import { openGroups, useMyGroup, type Group } from '../lib/groups'
 import { Fire } from '../components/Streak'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
@@ -61,6 +62,17 @@ const DEMO_NEW: Post = {
 }
 const isDemo = (id: string) => id.startsWith('demo')
 
+// Preview de grupos: fotos de exemplo que só a galera do grupo vê
+const groupPosts = (g: Group): Post[] => ([
+  ['ratao', 'Esquenta da rep 🍻', '/rat-hero.jpg', 25],
+  ['xoxinha', 'Só a gente sabe 🤫', '/rat-square.jpg', 70],
+  ['leaozinho', 'Rodada por minha conta', '/rat-hero.jpg', 140],
+] as const).map(([u, c, img, min], i) => ({
+  id: `demo-g${i}-${g.code}`, image_url: img, caption: c, created_at: ago(min),
+  author: { id: 'demo-gu' + i, username: u, college: '', avatar_url: null },
+  quentes: 0, geladas: 0, my_vote: null, group: `${g.emoji} ${g.name}`,
+}))
+
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
@@ -69,7 +81,14 @@ export function Arena() {
   const [reloading, setReloading] = useState(false)
   const [hasNew, setHasNew] = useState(false)
   const demoNew = useRef(false)
-  const [queue, setQueue] = useState<Post[] | null>(null)
+  const [queueAll, setQueue] = useState<Post[] | null>(null)
+  // Preview de grupos: Geral (todo mundo) ou só as fotos do meu grupo
+  const group = useMyGroup()
+  const [scope, setScope] = useState<'geral' | 'grupo'>('geral')
+  const [gq, setGq] = useState<Post[]>([])
+  useEffect(() => { setGq(group ? groupPosts(group) : []); if (!group) setScope('geral') }, [group?.code]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
+  const queue = inGroup ? gq : queueAll
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
   const [chat, setChat] = useState<Post | null>(null)
@@ -187,6 +206,7 @@ export function Arena() {
     setExitDir(dir)
     setFx({ id: Date.now(), dir })
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
+    if (inGroup) { setGq((q) => q.slice(1)); return }
     setQueue((q) => (q ?? []).slice(1))
     setArenaCount((n) => n - 1)
     if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
@@ -254,6 +274,13 @@ export function Arena() {
         </span>
       </header>
 
+      {PREVIEW_GRUPOS && (
+        <div className="scope arena__scope">
+          <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
+          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? `${group.emoji} ${group.name}` : '👥 Grupo'}</button>
+        </div>
+      )}
+
       <div className="arena__stack">
         {fx && <VoteFx key={fx.id} dir={fx.dir} onDone={() => setFx(null)} />}
         {queue === null ? (
@@ -319,7 +346,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
         <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
         <div>
           <strong>@{post.author.username} <Fire n={post.author.streak} /></strong>
-          {post.author.college && <span>{post.author.college}</span>}
+          {PREVIEW_GRUPOS ? post.group && <span className="group-tag">só pro {post.group}</span> : post.author.college && <span>{post.author.college}</span>}
         </div>
       </div>
       {post.caption && <p>{post.caption}</p>}

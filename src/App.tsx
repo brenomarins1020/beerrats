@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { type ReactNode } from 'react'
+import { useState, type ReactNode } from 'react'
 import { useStore, type Tab } from './lib/store'
 import { Toasts } from './components/Toasts'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -8,6 +8,8 @@ import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
 import { Announce } from './components/Announce'
 import { StreakFx, StreakSaveAsk } from './components/Streak'
+import { GroupsAnnounce, GroupsSheet } from './components/Groups'
+import { PREVIEW_GRUPOS_NOVO } from './lib/preview'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
@@ -16,11 +18,16 @@ import { Profile } from './screens/Profile'
 
 export function App() {
   const { session, onboarding } = useStore()
+  // Preview ?preview=gruposnovo: mostra o cadastro do zero (sem criar conta de verdade)
+  const [pv, setPv] = useState<'auth' | 'onb' | null>(PREVIEW_GRUPOS_NOVO ? 'auth' : null)
+  const [pvName, setPvName] = useState('')
   return (
     <div className="app">
       <Toasts />
       <ConfirmDialog />
-      {!session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
+      {pv === 'auth' ? <Auth preview={(n) => { setPvName(n); setPv('onb') }} />
+        : pv === 'onb' ? <Onboarding pv={{ username: pvName, onDone: () => setPv(null) }} />
+        : !session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
     </div>
   )
 }
@@ -54,6 +61,8 @@ function Main() {
       <Announce />
       <StreakSaveAsk />
       <StreakFx />
+      <GroupsAnnounce />
+      <GroupsSheet />
     </div>
   )
 }
