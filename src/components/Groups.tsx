@@ -1,12 +1,12 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, joinWatch, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, usePendingGroup, useRequests, type Group } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
-import { IconX } from './Icons'
+import { IconCamera, IconTrophy, IconUser, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'sent' | 'done'
 const slide = { initial: { opacity: 0, x: 30 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -30 }, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }
@@ -97,11 +97,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
 
         {step === 'sent' && asked && (
           <motion.div key="sent" className="gp__step" {...slide}>
-            <motion.div className="gp__hero" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 14 }}>📨</motion.div>
-            <h2>Pedido enviado!</h2>
-            <p className="gp__sub">Agora o <b>@{asked.owner}</b>, que criou o {asked.emoji} <b>{asked.name}</b>, precisa aceitar. A gente te avisa quando ele aceitar.</p>
-            <div className="gp__waitbar"><motion.i animate={{ x: ['-100%', '250%'] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} /></div>
-            <button className="btn btn--green btn--block" onClick={() => { buzz(8); onDone() }}>Ok</button>
+            <SentWait group={asked} onDone={onDone} />
           </motion.div>
         )}
 
@@ -164,8 +160,8 @@ export function GroupsAnnounce() {
             <span className="announce__tag gcard__tag">PREVIEW · quem já tem conta</span>
             {!more ? (
               <div className="gcard__top">
-                <div className="gp__hero gcard__hero">👥</div>
-                <h2>Chegaram os grupos!</h2>
+                <div className="gcard__demo"><DemoGroups /></div>
+                <h2>Chegaram os grupos! 👥</h2>
                 <p>Agora você pode postar só pra galera do seu grupo.</p>
                 <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Ver mais</motion.button>
                 <button className="gp__skip" onClick={() => setOpen(false)}>Agora não</button>
@@ -180,7 +176,83 @@ export function GroupsAnnounce() {
   )
 }
 
-// Animação quando o criador aceita: "Você tá no grupo!"
+// Esperando o criador aceitar → some o carregamento e aparece o "Bora beber" → lista do grupo
+function SentWait({ group, onDone }: { group: Group; onDone: () => void }) {
+  const mine = useMyGroup()
+  useEffect(() => { joinWatch.active++; return () => { joinWatch.active-- } }, [])
+  const accepted = mine?.id === group.id
+  useEffect(() => { if (accepted) buzz([20, 40, 20, 40, 30]) }, [accepted])
+  if (accepted && mine) return <JoinedFlow group={mine} onClose={onDone} />
+  return (
+    <>
+      <motion.div className="gp__hero" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 14 }}>📨</motion.div>
+      <h2>Pedido enviado!</h2>
+      <p className="gp__sub">Agora o <b>@{group.owner}</b>, que criou o {group.emoji} <b>{group.name}</b>, precisa aceitar.</p>
+      <div className="gp__waitbar"><motion.i animate={{ x: ['-100%', '250%'] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} /></div>
+      <p className="gp__waittxt">Esperando o @{group.owner} aceitar…</p>
+    </>
+  )
+}
+
+// Membros de exemplo do grupo (preview)
+function members(g: Group, me: string) {
+  const base = ['xoxinha', 'leaozinho', 'bebum', 'pinguço', 'ceva_gelada', 'zé_ceva', 'rata_de_bar'].filter((u) => u !== g.owner)
+  const list = [{ u: g.owner, role: 'criou o grupo' }, ...base.slice(0, 5).map((u) => ({ u, role: '' })), { u: me, role: 'você' }]
+  return list.map((x, i) => ({ ...x, pts: Math.max(2, Math.round(48 - i * 7.3 + (i % 2) * 3)) }))
+}
+
+// "Pedido aceito! Você tá no grupo" → Bora beber → lista com quem tá no grupo
+export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () => void }) {
+  const { session } = useStore()
+  const [list, setList] = useState(false)
+  const me = session?.user.username ?? 'voce'
+  return (
+    <AnimatePresence mode="wait" initial={false}>
+      {!list ? (
+        <motion.div key="ok" className="gjoin__in" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0, x: -30 }} transition={{ duration: 0.2 }}>
+          <div className="gjoin__burst">
+            {Array.from({ length: 12 }, (_, i) => (
+              <span key={i} className="gjoin__ray" style={{ transform: `rotate(${i * 30}deg)` }}>
+                <motion.i initial={{ scaleY: 0, opacity: 1 }} animate={{ scaleY: [0, 1, 1], opacity: [1, 1, 0] }} transition={{ delay: 0.25, duration: 0.8 }} />
+              </span>
+            ))}
+            <motion.span className="gjoin__emoji" initial={{ scale: 0, rotate: -30 }} animate={{ scale: [0, 1.3, 1], rotate: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}>{g.emoji}</motion.span>
+          </div>
+          <motion.p className="gjoin__ok" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}>✅ Pedido aceito!</motion.p>
+          <motion.h2 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>Você tá no grupo</motion.h2>
+          <motion.h3 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.6 }}>{g.name}</motion.h3>
+          <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.85 }} whileTap={{ scale: 0.96 }}
+            onClick={() => { buzz(10); setList(true) }}>Bora beber 🍺</motion.button>
+        </motion.div>
+      ) : (
+        <motion.div key="list" className="gjoin__in gmem" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
+          <div className="gmem__head">
+            <span className="gmem__emoji">{g.emoji}</span>
+            <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
+          </div>
+          <ol className="gmem__list">
+            {members(g, me).map((m, i) => (
+              <motion.li key={m.u} className={`gmem__row ${m.role === 'você' ? 'is-me' : ''}`}
+                initial={{ opacity: 0, x: -24, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }}
+                transition={{ delay: 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
+                <Avatar url={m.role === 'você' ? session?.user.avatar_url ?? null : null} name={m.u} size={38} ring={m.role === 'você'} />
+                <span className="gmem__who"><b>@{m.u}</b>{m.role && <small>{m.role === 'criou o grupo' ? '👑 ' : ''}{m.role}</small>}</span>
+                <span className="gmem__pts">{m.pts} <small>pts</small></span>
+              </motion.li>
+            ))}
+            {g.members > 7 && (
+              <motion.li className="gmem__more" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>+ {g.members - 7} no grupo</motion.li>
+            )}
+          </ol>
+          <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }} whileTap={{ scale: 0.96 }}
+            onClick={() => { buzz(8); onClose() }}>Bora 🍻</motion.button>
+        </motion.div>
+      )}
+    </AnimatePresence>
+  )
+}
+
+// Se a tela do pedido foi fechada, a animação aparece por cima de tudo quando aceitarem
 export function GroupJoinedFx() {
   const [g, setG] = useState<Group | null>(null)
   useEffect(() => {
@@ -188,33 +260,100 @@ export function GroupJoinedFx() {
     window.addEventListener('br:group-joined', on)
     return () => window.removeEventListener('br:group-joined', on)
   }, [])
-  const people = ['ratao', 'xoxinha', 'leaozinho', 'bebum', 'zé']
   return (
     <AnimatePresence>
       {g && (
-        <motion.div className="gjoin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={() => setG(null)}>
-          <div className="gjoin__burst">
-            {Array.from({ length: 12 }, (_, i) => (
-              <motion.i key={i} style={{ rotate: i * 30 }} initial={{ scaleY: 0, opacity: 1 }} animate={{ scaleY: [0, 1, 1], opacity: [1, 1, 0] }} transition={{ delay: 0.25, duration: 0.8 }} />
-            ))}
-            <motion.span className="gjoin__emoji" initial={{ scale: 0, rotate: -30 }} animate={{ scale: [0, 1.3, 1], rotate: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}>{g.emoji}</motion.span>
-          </div>
-          <motion.p className="gjoin__ok" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.45 }}>✅ Pedido aceito!</motion.p>
-          <motion.h2 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.55 }}>Você tá no grupo</motion.h2>
-          <motion.h3 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.65 }}>{g.name}</motion.h3>
-          <div className="gjoin__people">
-            {people.map((p, i) => (
-              <motion.span key={p} initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ delay: 0.8 + i * 0.08, type: 'spring', stiffness: 500, damping: 16 }}>
-                <Avatar url={null} name={p} size={40} ring />
-              </motion.span>
-            ))}
-            <motion.small initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 1.3 }}>+{Math.max(0, g.members - people.length)}</motion.small>
-          </div>
-          <motion.button className="btn btn--green gjoin__go" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 1.2 }} whileTap={{ scale: 0.96 }}
-            onClick={() => setG(null)}>Bora 🍻</motion.button>
+        <motion.div className="gjoin" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+          <div className="gjoin__box"><JoinedFlow group={g} onClose={() => setG(null)} /></div>
         </motion.div>
       )}
     </AnimatePresence>
+  )
+}
+
+// "Vídeo" do pop-up: dedinho troca pro grupo na Arena e posta só pro grupo
+type GScene = 'arena' | 'compose' | 'sent'
+const GSTEPS: { at: number; finger: [number, number]; tap?: boolean; scene?: GScene; grp?: boolean; where?: boolean }[] = [
+  { at: 0, finger: [40, 62], scene: 'arena', grp: false, where: false },
+  { at: 450, finger: [66, 16] },
+  { at: 800, finger: [66, 16], tap: true, grp: true },
+  { at: 1700, finger: [50, 93] },
+  { at: 2050, finger: [50, 93], tap: true, scene: 'compose' },
+  { at: 2550, finger: [73, 58] },
+  { at: 2900, finger: [73, 58], tap: true, where: true },
+  { at: 3400, finger: [50, 80] },
+  { at: 3750, finger: [50, 80], tap: true, scene: 'sent' },
+]
+const GLOOP = 5600
+
+function DemoGroups() {
+  const [scene, setScene] = useState<GScene>('arena')
+  const [grp, setGrp] = useState(false)
+  const [where, setWhere] = useState(false)
+  const [finger, setFinger] = useState<[number, number]>([40, 62])
+  const [tap, setTap] = useState(0)
+  useEffect(() => {
+    let alive = true
+    const timers: number[] = []
+    const run = () => {
+      GSTEPS.forEach((s) => timers.push(window.setTimeout(() => {
+        if (!alive) return
+        setFinger(s.finger)
+        if (s.tap) setTap((n) => n + 1)
+        if (s.scene) setScene(s.scene)
+        if (s.grp !== undefined) setGrp(s.grp)
+        if (s.where !== undefined) setWhere(s.where)
+      }, s.at)))
+      timers.push(window.setTimeout(() => alive && run(), GLOOP))
+    }
+    run()
+    return () => { alive = false; timers.forEach(clearTimeout) }
+  }, [])
+  return (
+    <div className="ann2__demo gdemo">
+      <AnimatePresence initial={false}>
+        {scene === 'arena' && (
+          <motion.div key="arena" className="ann2__scene ann2__scene--arena" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
+            <AnimatePresence initial={false}>
+              <motion.img key={grp ? 'g' : 'a'} src={grp ? '/rat-square.jpg' : '/rat-hero.jpg'} alt="" className="gdemo__img"
+                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} />
+            </AnimatePresence>
+            <div className="gdemo__scope"><span className={!grp ? 'is-on' : ''}>🌍 Geral</span><span className={grp ? 'is-on' : ''}>🐀 Rep Kzona</span></div>
+            <div className="gdemo__author">
+              <b>@{grp ? 'xoxinha' : 'ratao'}</b>
+              {grp && <motion.span className="group-tag" initial={{ scale: 0 }} animate={{ scale: 1 }}>só pro 🐀 Rep Kzona</motion.span>}
+            </div>
+            <div className="ann2__nav">
+              <span><IconTrophy size={13} />Ranking</span>
+              <span className="is-on"><IconCamera size={13} />Postar</span>
+              <span><IconUser size={13} />Perfil</span>
+            </div>
+          </motion.div>
+        )}
+        {(scene === 'compose' || scene === 'sent') && (
+          <motion.div key="compose" className="ann2__scene gdemo__compose" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+            <p className="gdemo__title">Nova foto</p>
+            <img src="/rat-square.jpg" alt="" className="gdemo__thumb" />
+            <p className="gdemo__label">POSTAR EM</p>
+            <div className="gdemo__opts">
+              <span className={!where ? 'is-on' : ''}>🌍<b>Geral</b><small>Todo mundo vê</small></span>
+              <span className={where ? 'is-on' : ''}>🐀<b>Rep Kzona</b><small>Só o grupo vê</small></span>
+            </div>
+            <span className="gdemo__pub">Publicar 🍺</span>
+            <AnimatePresence>
+              {scene === 'sent' && (
+                <motion.div className="ann2__sent" style={{ x: '-50%', y: '-50%' }} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
+                  Só a galera do grupo vê 🐀
+                </motion.div>
+              )}
+            </AnimatePresence>
+          </motion.div>
+        )}
+      </AnimatePresence>
+      <motion.span className="ann2__finger" animate={{ left: `${finger[0]}%`, top: `${finger[1]}%` }} transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}>
+        <motion.i key={tap} initial={tap ? { scale: 0.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.3 }} />
+      </motion.span>
+    </div>
   )
 }
 

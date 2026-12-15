@@ -43,6 +43,8 @@ export const newCode = (name: string) =>
 // Abrir a tela de grupos de qualquer lugar
 export const openGroups = () => window.dispatchEvent(new Event('br:groups-open'))
 
+export const joinWatch = { active: 0 }
+
 // Pedir pra entrar: na preview o criador "aceita" sozinho depois de uns segundos
 let acceptTimer: ReturnType<typeof setTimeout> | undefined
 export function requestJoin(g: Group) {
@@ -53,7 +55,8 @@ export function requestJoin(g: Group) {
     if (!cur?.pending || cur.id !== g.id) return
     const joined = { ...cur, pending: false, members: cur.members + 1 }
     setMyGroup(joined)
-    window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
+    // se a tela do pedido ainda estiver aberta, ela mesma mostra o "aceito"; senão aparece a animação por cima de tudo
+    if (!joinWatch.active) window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
   }, 5000)
 }
 export function cancelRequest() { clearTimeout(acceptTimer); setMyGroup(null) }
