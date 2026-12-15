@@ -10,6 +10,9 @@ import { Avatar } from './Avatar'
 import { IconBell, IconCamera, IconTrophy, IconUser, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'done'
+// Quantos grupos já existem, arredondado pra baixo num número "redondo": 4→3, 5→5, 6→5, 10→10, 13→10
+const STEPS_N = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000]
+const roundCount = (n: number) => STEPS_N.filter((x) => x <= n).pop() ?? n
 const slide = { initial: { opacity: 0, x: 30 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -30 }, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }
 
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
@@ -49,6 +52,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
             <button className="gp__opt" onClick={() => { buzz(8); setStep('create') }}>
               <span className="gp__opt-ic">➕</span>
               <span><b>Criar um grupo</b><small>Você aceita quem pedir pra entrar</small></span>
+              <span className="gp__count">+{roundCount(MOCK_GROUPS.length)}</span>
             </button>
             {onSkip && <button className="gp__skip" onClick={onSkip}>{skipLabel}</button>}
           </motion.div>
@@ -175,17 +179,24 @@ export function GroupsAnnounce() {
 }
 
 // Membros de exemplo do grupo (preview)
+const NAMES = ['xoxinha', 'leaozinho', 'bebum', 'pinguço', 'ceva_gelada', 'zé_ceva', 'rata_de_bar', 'ratao', 'chopinho', 'mestre_cervejeiro',
+  'gelada_10', 'bar_do_ze', 'cachaceiro', 'lupulo', 'saideira', 'brahmeiro', 'happy_hour', 'pe_de_cana', 'bebe_agua', 'copo_cheio']
 function members(g: Group, me: string) {
-  const base = ['xoxinha', 'leaozinho', 'bebum', 'pinguço', 'ceva_gelada', 'zé_ceva', 'rata_de_bar'].filter((u) => u !== g.owner)
-  const list = [{ u: g.owner, role: 'criou o grupo' }, ...base.slice(0, 5).map((u) => ({ u, role: '' })), { u: me, role: 'você' }]
-  return list.map((x, i) => ({ ...x, pts: Math.max(2, Math.round(48 - i * 7.3 + (i % 2) * 3)) }))
+  const others = NAMES.filter((u) => u !== g.owner && u !== me)
+  const list = [{ u: g.owner, role: 'criou o grupo' }, ...others.slice(0, Math.max(0, g.members - 2)).map((u) => ({ u, role: '' })), { u: me, role: 'você' }]
+  return list.map((x, i) => ({ ...x, pts: Math.max(1, Math.round(48 - i * 3.1 + (i % 3) * 2)) }))
 }
 
 // "Pedido aceito! Você tá no grupo" → Bora beber → lista com quem tá no grupo
 export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () => void }) {
   const { session } = useStore()
   const [list, setList] = useState(false)
+  const [all, setAll] = useState(false)
   const me = session?.user.username ?? 'voce'
+  const mem = members(g, me)
+  // primeiro mostra 7 (você sempre aparece); o "+N" abre o resto
+  const first = [...mem.slice(0, 6), mem[mem.length - 1]]
+  const rest = mem.slice(6, mem.length - 1)
   return (
     <AnimatePresence mode="wait" initial={false}>
       {!list ? (
@@ -211,17 +222,19 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
             <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
           </div>
           <ol className="gmem__list">
-            {members(g, me).map((m, i) => (
+            {(all ? [...first.slice(0, 6), ...rest, first[6]] : first).map((m, i) => (
               <motion.li key={m.u} className={`gmem__row ${m.role === 'você' ? 'is-me' : ''}`}
                 initial={{ opacity: 0, x: -24, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }}
-                transition={{ delay: 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
+                transition={{ delay: all ? (i < 6 ? 0 : (i - 6) * 0.05) : 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
                 <Avatar url={m.role === 'você' ? session?.user.avatar_url ?? null : null} name={m.u} size={38} ring={m.role === 'você'} />
                 <span className="gmem__who"><b>@{m.u}</b>{m.role && <small>{m.role === 'criou o grupo' ? '👑 ' : ''}{m.role}</small>}</span>
                 <span className="gmem__pts">{m.pts} <small>pts</small></span>
               </motion.li>
             ))}
-            {g.members > 7 && (
-              <motion.li className="gmem__more" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>+ {g.members - 7} no grupo</motion.li>
+            {rest.length > 0 && !all && (
+              <motion.li key="more" className="gmem__more" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
+                <motion.button whileTap={{ scale: 0.94 }} onClick={() => { buzz(8); setAll(true) }}>+ {rest.length} no grupo · ver todos</motion.button>
+              </motion.li>
             )}
           </ol>
           <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }} whileTap={{ scale: 0.96 }}
@@ -337,24 +350,37 @@ function DemoGroups() {
   )
 }
 
-// Avisinho pequeno no canto de cima (não ocupa a tela)
+// Avisinhos pequenos no canto de cima (não ocupam a tela). Vários ficam empilhados; arrasta pra cima pra sumir.
+type Pop = { text: string; icon: string; id: number }
 export function NotifPop() {
-  const [p, setP] = useState<{ text: string; icon: string; id: number } | null>(null)
+  const [pops, setPops] = useState<Pop[]>([])
   useEffect(() => {
-    let t: ReturnType<typeof setTimeout>
-    const on = (e: Event) => { setP((e as CustomEvent).detail); buzz([10, 30, 10]); clearTimeout(t); t = setTimeout(() => setP(null), 3800) }
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const on = (e: Event) => {
+      const p = (e as CustomEvent).detail as Pop
+      buzz([10, 30, 10])
+      setPops((l) => [p, ...l].slice(0, 4))
+      timers.push(setTimeout(() => setPops((l) => l.filter((x) => x.id !== p.id)), 6000))
+    }
     window.addEventListener('br:notif-pop', on)
-    return () => { window.removeEventListener('br:notif-pop', on); clearTimeout(t) }
+    return () => { window.removeEventListener('br:notif-pop', on); timers.forEach(clearTimeout) }
   }, [])
+  const drop = (id: number) => setPops((l) => l.filter((x) => x.id !== id))
   return (
-    <AnimatePresence>
-      {p && (
-        <motion.div key={p.id} className="npop" onClick={() => setP(null)} initial={{ opacity: 0, y: -16, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12, scale: 0.95 }} transition={{ type: 'spring', stiffness: 460, damping: 30 }}>
-          <span className="npop__icon">{p.icon}</span>
-          <p>{p.text}</p>
-        </motion.div>
-      )}
-    </AnimatePresence>
+    <div className="npops">
+      <AnimatePresence initial={false}>
+        {pops.map((p) => (
+          <motion.div key={p.id} layout className="npop" drag="y" dragConstraints={{ top: 0, bottom: 0 }} dragElastic={{ top: 0.9, bottom: 0.1 }}
+            onDragEnd={(_, info) => { if (info.offset.y < -30 || info.velocity.y < -300) { buzz(6); drop(p.id) } }}
+            initial={{ opacity: 0, y: -16, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -60, transition: { duration: 0.18 } }}
+            transition={{ type: 'spring', stiffness: 460, damping: 30 }}>
+            <span className="npop__icon">{p.icon}</span>
+            <p>{p.text}</p>
+            <i className="npop__grip" />
+          </motion.div>
+        ))}
+      </AnimatePresence>
+    </div>
   )
 }
 
