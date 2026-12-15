@@ -8,7 +8,7 @@ import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
 import { Announce } from './components/Announce'
 import { StreakFx, StreakSaveAsk } from './components/Streak'
-import { GroupJoinedFx, GroupsAnnounce, GroupsSheet, NotifPop } from './components/Groups'
+import { GroupJoinedFx, GroupsAnnounce, GroupsSheet, NotifFly, NotifPop } from './components/Groups'
 import { PREVIEW_GRUPOS_NOVO } from './lib/preview'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
@@ -64,6 +64,7 @@ function Main() {
       <GroupsAnnounce />
       <GroupsSheet />
       <NotifPop />
+      <NotifFly />
       <GroupJoinedFx />
     </div>
   )

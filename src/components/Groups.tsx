@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, enterGroup, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
@@ -430,6 +430,7 @@ export function NotifBell({ active }: { active: boolean }) {
   const list = useNotifs()
   const [open, setOpen] = useState(false)
   const unread = list.some((n) => !n.read)
+  const flying = useFlying()
   useEffect(() => { if (!active) setOpen(false) }, [active])
   if (!PREVIEW_GRUPOS) return null
   const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead() }
@@ -437,8 +438,10 @@ export function NotifBell({ active }: { active: boolean }) {
     <>
       <button className="icon-btn icon-btn--glass nbell" onClick={toggle} aria-label="Notificações">
         <IconBell size={19} />
-        {/* a mesma bolinha da aba Perfil "sobe" até aqui (layoutId) */}
-        {unread && active && <motion.span layoutId="notif-dot" className="ndot" transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>}
+        {/* a bolinha da aba Perfil "voa" até aqui (NotifFly); quando chega, aparece no sino */}
+        <AnimatePresence>
+          {unread && active && !flying && <motion.span key="d" className="ndot" initial={{ scale: 0.6 }} animate={{ scale: [0.6, 1.25, 1] }} exit={{ scale: 0 }} transition={{ duration: 0.35 }}>!</motion.span>}
+        </AnimatePresence>
       </button>
       {createPortal(
         <AnimatePresence>
@@ -466,11 +469,63 @@ export function NotifBell({ active }: { active: boolean }) {
   )
 }
 
-// Bolinha vermelha na aba Perfil (some de lá e aparece no sininho quando você abre o perfil)
+// Bolinha vermelha na aba Perfil (some de lá e voa até o sininho quando você abre o perfil)
 export function NavNotifDot({ active }: { active: boolean }) {
   const list = useNotifs()
   if (!PREVIEW_GRUPOS || active || !list.some((n) => !n.read)) return null
-  return <motion.span layoutId="notif-dot" className="ndot ndot--nav" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>
+  return <motion.span className="ndot ndot--nav" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>
+}
+
+let flyingNow = false
+const setFlyingNow = (v: boolean) => { flyingNow = v; window.dispatchEvent(new Event('br:notif-fly')) }
+function useFlying() {
+  const [f, setF] = useState(flyingNow)
+  useEffect(() => {
+    const on = () => setF(flyingNow)
+    window.addEventListener('br:notif-fly', on)
+    return () => window.removeEventListener('br:notif-fly', on)
+  }, [])
+  return f
+}
+
+// Voo da bolinha: sai da aba Perfil e sobe numa curva suave até o sininho (devagar, sem pular)
+const easeInOut = (t: number) => -(Math.cos(Math.PI * t) - 1) / 2 // suave no começo e no fim, sem acelerar demais no meio
+export function NotifFly() {
+  const { tab } = useStore()
+  const list = useNotifs()
+  const prev = useRef(tab)
+  const [path, setPath] = useState<{ xs: number[]; ys: number[]; id: number } | null>(null)
+  const unread = list.some((n) => !n.read)
+  useEffect(() => {
+    const was = prev.current
+    prev.current = tab
+    if (!PREVIEW_GRUPOS || tab !== 'profile' || was === 'profile' || !unread) return
+    setFlyingNow(true)
+    // espera o perfil aparecer pra medir onde o sino está
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      const app = document.querySelector('.app')?.getBoundingClientRect()
+      const from = document.querySelector('.nav__item[aria-label="Perfil"] .nav__icon')?.getBoundingClientRect()
+      const to = document.querySelector('.pane.is-active .nbell')?.getBoundingClientRect()
+      if (!app || !from || !to) { setFlyingNow(false); return }
+      const x0 = from.right + 2 - app.left, y0 = from.top - 4 - app.top
+      const x1 = to.right - 4 - app.left, y1 = to.top + 4 - app.top
+      const cx = Math.min(x0, x1) - 90, cy = (y0 + y1) / 2 // ponto de controle: faz a curva pro lado
+      const xs: number[] = [], ys: number[] = []
+      for (let k = 0; k <= 48; k++) {
+        const t = easeInOut(k / 48), u = 1 - t
+        xs.push(u * u * x0 + 2 * u * t * cx + t * t * x1)
+        ys.push(u * u * y0 + 2 * u * t * cy + t * t * y1)
+      }
+      setPath({ xs, ys, id: Date.now() })
+    }))
+  }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  if (!path) return null
+  return (
+    <motion.span key={path.id} className="ndot ndot--fly" initial={{ x: path.xs[0], y: path.ys[0], scale: 1 }}
+      animate={{ x: path.xs, y: path.ys, scale: [1, 1.3, 1.3, 1] }}
+      transition={{ duration: 1.6, ease: 'linear', scale: { duration: 1.6, times: [0, 0.3, 0.7, 1], ease: 'easeInOut' } }}
+      onAnimationComplete={() => { setPath(null); setFlyingNow(false) }}>!</motion.span>
+  )
 }
 
 // Escolha de onde postar (na tela de nova foto)
