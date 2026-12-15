@@ -77,9 +77,11 @@ export function requestJoin(g: Group) {
   acceptTimer = setTimeout(() => {
     const cur = read()
     if (!cur?.pending || cur.id !== g.id) return
-    setMyGroup({ ...cur, accepted: true })
-    addNotif({ kind: 'accepted', group: cur, user: cur.owner })
-    notifPop(`@${cur.owner} aceitou você no ${cur.emoji} ${cur.name}! Vê no sininho 🔔`, '✅')
+    // aceitou = já entra no grupo na hora (ao vivo), sem precisar tocar em nada
+    const joined = { ...cur, pending: false, accepted: false, members: cur.members + 1 }
+    setMyGroup(joined)
+    addNotif({ kind: 'accepted', group: joined, user: cur.owner, entered: true })
+    window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
   }, 6000)
 }
 export function cancelRequest() { clearTimeout(acceptTimer); setMyGroup(null) }
@@ -104,5 +106,10 @@ export function simulateRequest() {
 }
 export function answerRequest(id: string, accept: boolean) {
   notifs = notifs.map((n) => (n.id === id ? { ...n, answer: accept ? 'aceito' : 'recusado' } : n)); emitN()
-  if (accept) { const g = read(); if (g) setMyGroup({ ...g, members: g.members + 1 }) }
+  if (accept) {
+    const g = read()
+    const n = notifs.find((x) => x.id === id)
+    if (g) setMyGroup({ ...g, members: g.members + 1 })
+    if (g && n) notifPop(`@${n.user} já entrou no ${g.emoji} ${g.name} 🍻`, '✅')
+  }
 }

@@ -46,6 +46,12 @@ export function Ranking() {
   // Preview de grupos: Geral ou ranking só do meu grupo (membros de exemplo)
   const group = useMyGroup()
   const [scope, setScope] = useState<'geral' | 'grupo'>('geral')
+  // Atalho do perfil: "Xº no ranking" abre direto o ranking do meu grupo
+  useEffect(() => {
+    const on = (e: Event) => setScope((e as CustomEvent).detail)
+    window.addEventListener('br:ranking-scope', on)
+    return () => window.removeEventListener('br:ranking-scope', on)
+  }, [])
   const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
   const groupUsers = useMemo(() => (users ?? []).filter((u, i) => u.id === session?.user.id || i % 3 === 1).slice(0, 8), [users, session])
   const shown = PREVIEW_GRUPOS ? (inGroup ? groupUsers : users ?? []) : college ? (users ?? []).filter((u) => u.college === college) : users ?? []
@@ -66,6 +72,7 @@ export function Ranking() {
 
   const rimg = useRankingImage(tab === 'ranking', users, shown, place, session?.user.id)
 
+  const scopeKey = PREVIEW_GRUPOS ? (inGroup ? 'g' : 'a') : 'all'
   const podium = shown.slice(0, 3)
   const rest = shown.slice(3)
 
@@ -119,9 +126,9 @@ export function Ranking() {
               const u = podium[i]
               if (!u) return <div key={i} className="podium__col" />
               return (
-                <motion.div key={u.id} layout transition={MOVE} role="button" className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
+                <motion.div key={`${scopeKey}-${u.id}`} layout="position" transition={enter(i)} initial={PREVIEW_GRUPOS ? { opacity: 0, y: -14 } : false} animate={{ opacity: 1, y: 0 }} role="button" className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
                   {i === 0 && <span className="podium__crown"><IconCrown size={30} /></span>}
-                  <motion.span className="podium__av" layoutId={`av-${u.id}`} transition={MOVE}>
+                  <motion.span className="podium__av" layoutId={`av-${scopeKey}-${u.id}`} transition={MOVE}>
                     <Avatar url={u.avatar_url} name={u.username} size={i === 0 ? 78 : 62} ring />
                   </motion.span>
                   <strong>@{u.username} <Fire n={u.streak} /></strong>
@@ -137,9 +144,10 @@ export function Ranking() {
           {rest.length > 0 && (
             <ol className="rank-list">
               {rest.map((u, k) => (
-                <motion.li key={u.id} layout transition={MOVE} className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
+                <motion.li key={`${scopeKey}-${u.id}`} layout="position" transition={enter(k + 3)} initial={PREVIEW_GRUPOS ? { opacity: 0, y: -14 } : false} animate={{ opacity: 1, y: 0 }}
+                  className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
                   <span className="rank-row__pos">{k + 4}º</span>
-                  <motion.span layoutId={`av-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
+                  <motion.span layoutId={`av-${scopeKey}-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
                   <div className="rank-row__who">
                     <strong>@{u.username} <Fire n={u.streak} /></strong>
                     {u.college && !PREVIEW_GRUPOS && <span>{u.college}</span>}
@@ -156,6 +164,9 @@ export function Ranking() {
 }
 
 const MOVE = { type: 'spring' as const, stiffness: 380, damping: 34 }
+// Nomes chegando de cima, um depois do outro (só mexe em transform/opacity = liso)
+const SMOOTH = [0.25, 1, 0.5, 1] as const
+const enter = (k: number) => ({ ...MOVE, opacity: { duration: 0.32, delay: 0.03 + k * 0.04 }, y: { duration: 0.42, ease: SMOOTH, delay: 0.03 + k * 0.04 } })
 
 // Número de pontos que dá um pulinho amarelo quando muda
 function Pts({ n, suffix = '', className }: { n: number; suffix?: string; className?: string }) {

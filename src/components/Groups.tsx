@@ -1,19 +1,20 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, enterGroup, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
-import { IconBell, IconCamera, IconTrophy, IconUser, IconX } from './Icons'
+import { GroupsDemo } from './GroupsDemo'
+import { IconBell, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'done'
 // Quantos grupos já existem, arredondado pra baixo num número "redondo": 4→3, 5→5, 6→5, 10→10, 13→10
 const STEPS_N = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000]
 const roundCount = (n: number) => STEPS_N.filter((x) => x <= n).pop() ?? n
-const slide = { initial: { opacity: 0, x: 30 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -30 }, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }
+const slide = { initial: { opacity: 0, x: 18 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -18 }, transition: { duration: 0.28, ease: [0.25, 1, 0.5, 1] } }
 
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
 export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDone: () => void; onSkip?: () => void; skipLabel?: string }) {
@@ -81,17 +82,17 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
             <input className="gp__input" placeholder="Procurar grupo pelo nome" value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="none" autoCorrect="off" />
             <p className="gp__hint">Você pede pra entrar e o criador do grupo precisa aceitar.</p>
             <div className="gp__list">
-              {list.map((g) => {
+              {list.map((g, i) => {
                 const wait = pending?.id === g.id
                 return (
-                  <div key={g.id} className="gp__row">
+                  <motion.div key={g.id} className="gp__row" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04, duration: 0.3, ease: [0.25, 1, 0.5, 1] }}>
                     <div className="gp__row-main">
                       <span className="gp__row-ic">{g.emoji}</span>
                       <span className="gp__row-txt"><b>{g.name}</b><small>{g.members} membros · criado por @{g.owner}</small></span>
                       {wait ? <span className="gp__wait">⏳ Pedido enviado</span>
                         : <motion.button className="gp__join" onClick={() => ask(g)} whileTap={{ scale: 0.9 }}>Pedir pra entrar</motion.button>}
                     </div>
-                  </div>
+                  </motion.div>
                 )
               })}
               {!list.length && <p className="gp__empty">Nenhum grupo com esse nome 🤔<br />Que tal criar um?</p>}
@@ -158,11 +159,11 @@ export function GroupsAnnounce() {
     <AnimatePresence>
       {open && (
         <motion.div className="announce" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-          <motion.div layout className="announce__card gcard" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
+          <motion.div className="announce__card gcard" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
             <span className="announce__tag gcard__tag">PREVIEW · quem já tem conta</span>
             {!more ? (
               <div className="gcard__top">
-                <div className="gcard__demo"><DemoGroups /></div>
+                <div className="gcard__phone"><GroupsDemo /></div>
                 <h2>Chegaram os grupos! 👥</h2>
                 <p>Agora você pode postar só pra galera do seu grupo.</p>
                 <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Ver mais</motion.button>
@@ -264,92 +265,6 @@ export function GroupJoinedFx() {
   )
 }
 
-// "Vídeo" do pop-up: dedinho troca pro grupo na Arena e posta só pro grupo
-type GScene = 'arena' | 'compose' | 'sent'
-const GSTEPS: { at: number; finger: [number, number]; tap?: boolean; scene?: GScene; grp?: boolean; where?: boolean }[] = [
-  { at: 0, finger: [40, 62], scene: 'arena', grp: false, where: false },
-  { at: 450, finger: [66, 16] },
-  { at: 800, finger: [66, 16], tap: true, grp: true },
-  { at: 1700, finger: [50, 93] },
-  { at: 2050, finger: [50, 93], tap: true, scene: 'compose' },
-  { at: 2550, finger: [73, 58] },
-  { at: 2900, finger: [73, 58], tap: true, where: true },
-  { at: 3400, finger: [50, 80] },
-  { at: 3750, finger: [50, 80], tap: true, scene: 'sent' },
-]
-const GLOOP = 5600
-
-function DemoGroups() {
-  const [scene, setScene] = useState<GScene>('arena')
-  const [grp, setGrp] = useState(false)
-  const [where, setWhere] = useState(false)
-  const [finger, setFinger] = useState<[number, number]>([40, 62])
-  const [tap, setTap] = useState(0)
-  useEffect(() => {
-    let alive = true
-    const timers: number[] = []
-    const run = () => {
-      GSTEPS.forEach((s) => timers.push(window.setTimeout(() => {
-        if (!alive) return
-        setFinger(s.finger)
-        if (s.tap) setTap((n) => n + 1)
-        if (s.scene) setScene(s.scene)
-        if (s.grp !== undefined) setGrp(s.grp)
-        if (s.where !== undefined) setWhere(s.where)
-      }, s.at)))
-      timers.push(window.setTimeout(() => alive && run(), GLOOP))
-    }
-    run()
-    return () => { alive = false; timers.forEach(clearTimeout) }
-  }, [])
-  return (
-    <div className="ann2__demo gdemo">
-      <AnimatePresence initial={false}>
-        {scene === 'arena' && (
-          <motion.div key="arena" className="ann2__scene ann2__scene--arena" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.2 }}>
-            <AnimatePresence initial={false}>
-              <motion.img key={grp ? 'g' : 'a'} src={grp ? '/rat-square.jpg' : '/rat-hero.jpg'} alt="" className="gdemo__img"
-                initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }} />
-            </AnimatePresence>
-            <div className="gdemo__scope"><span className={!grp ? 'is-on' : ''}>🌍 Geral</span><span className={grp ? 'is-on' : ''}>🐀 Rep Kzona</span></div>
-            <div className="gdemo__author">
-              <b>@{grp ? 'xoxinha' : 'ratao'}</b>
-              {grp && <motion.span className="group-tag" initial={{ scale: 0 }} animate={{ scale: 1 }}>só pro 🐀 Rep Kzona</motion.span>}
-            </div>
-            <div className="ann2__nav">
-              <span><IconTrophy size={13} />Ranking</span>
-              <span className="is-on"><IconCamera size={13} />Postar</span>
-              <span><IconUser size={13} />Perfil</span>
-            </div>
-          </motion.div>
-        )}
-        {(scene === 'compose' || scene === 'sent') && (
-          <motion.div key="compose" className="ann2__scene gdemo__compose" initial={{ opacity: 0, y: 30 }} animate={{ opacity: 1, y: 0 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-            <p className="gdemo__title">Nova foto</p>
-            <img src="/rat-square.jpg" alt="" className="gdemo__thumb" />
-            <p className="gdemo__label">POSTAR EM</p>
-            <div className="gdemo__opts">
-              <span className={!where ? 'is-on' : ''}>🌍<b>Geral</b><small>Todo mundo vê</small></span>
-              <span className={where ? 'is-on' : ''}>🐀<b>Rep Kzona</b><small>Só o grupo vê</small></span>
-            </div>
-            <span className="gdemo__pub">Publicar 🍺</span>
-            <AnimatePresence>
-              {scene === 'sent' && (
-                <motion.div className="ann2__sent" style={{ x: '-50%', y: '-50%' }} initial={{ opacity: 0, scale: 0.8 }} animate={{ opacity: 1, scale: 1 }} exit={{ opacity: 0 }} transition={{ duration: 0.25 }}>
-                  Só a galera do grupo vê 🐀
-                </motion.div>
-              )}
-            </AnimatePresence>
-          </motion.div>
-        )}
-      </AnimatePresence>
-      <motion.span className="ann2__finger" animate={{ left: `${finger[0]}%`, top: `${finger[1]}%` }} transition={{ duration: 0.32, ease: [0.4, 0, 0.2, 1] }}>
-        <motion.i key={tap} initial={tap ? { scale: 0.6 } : false} animate={{ scale: 1 }} transition={{ duration: 0.3 }} />
-      </motion.span>
-    </div>
-  )
-}
-
 // Avisinhos pequenos no canto de cima (não ocupam a tela). Vários ficam empilhados; arrasta pra cima pra sumir.
 type Pop = { text: string; icon: string; id: number }
 export function NotifPop() {
@@ -386,7 +301,7 @@ export function NotifPop() {
 
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : `${m} min` }
 
-function NotifItem({ n, onEnter }: { n: Notif; onEnter: () => void }) {
+function NotifItem({ n }: { n: Notif }) {
   const g = n.group
   if (n.kind === 'request') return (
     <div className="nitem">
@@ -407,10 +322,9 @@ function NotifItem({ n, onEnter }: { n: Notif; onEnter: () => void }) {
     <div className="nitem">
       <span className="nitem__ic nitem__ic--ok">✅</span>
       <div className="nitem__body">
-        <p><b>@{n.user}</b> aceitou você no {g.emoji} <b>{g.name}</b>!</p>
+        <p><b>@{n.user}</b> aceitou seu pedido! Você entrou no {g.emoji} <b>{g.name}</b>.</p>
         <small>{ago(n.at)}</small>
-        {n.entered ? <span className="nitem__done is-ok">Você tá no grupo 🍻</span>
-          : <motion.button className="nitem__yes nitem__enter" whileTap={{ scale: 0.95 }} onClick={() => { buzz(10); onEnter(); enterGroup(n.id) }}>Entrar no grupo</motion.button>}
+        <span className="nitem__done is-ok">Você já tá no grupo 🍻</span>
       </div>
     </div>
   )
@@ -454,7 +368,7 @@ export function NotifBell({ active }: { active: boolean }) {
                   <div className="npanel__list">
                     {list.map((n, i) => (
                       <motion.div key={n.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
-                        <NotifItem n={n} onEnter={() => setOpen(false)} />
+                        <NotifItem n={n} />
                       </motion.div>
                     ))}
                   </div>
@@ -501,8 +415,8 @@ export function NotifFly() {
     prev.current = tab
     if (!PREVIEW_GRUPOS || tab !== 'profile' || was === 'profile' || !unread) return
     setFlyingNow(true)
-    // espera o perfil aparecer pra medir onde o sino está
-    requestAnimationFrame(() => requestAnimationFrame(() => {
+    // espera o perfil terminar de aparecer (senão o voo engasga) e mede onde o sino está
+    const t = window.setTimeout(() => requestAnimationFrame(() => {
       const app = document.querySelector('.app')?.getBoundingClientRect()
       const from = document.querySelector('.nav__item[aria-label="Perfil"] .nav__icon')?.getBoundingClientRect()
       const to = document.querySelector('.pane.is-active .nbell')?.getBoundingClientRect()
@@ -517,7 +431,8 @@ export function NotifFly() {
         ys.push(u * u * y0 + 2 * u * t * cy + t * t * y1)
       }
       setPath({ xs, ys, id: Date.now() })
-    }))
+    }), 140)
+    return () => window.clearTimeout(t)
   }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
   if (!path) return null
   return (
