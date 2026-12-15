@@ -3,6 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore, TABS, type Tab } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { IconCamera, IconMug, IconTrophy, IconUser } from './Icons'
+import { NavNotifDot } from './Groups'
 
 const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: 'Arena', profile: 'Perfil' }
 const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser }
@@ -98,6 +99,7 @@ export function BottomNav() {
                   </motion.span>
                 )}
               </AnimatePresence>
+              {id === 'profile' && <NavNotifDot active={tab === 'profile'} />}
             </span>
             <span className="nav__label">{id === 'arena' && tab === 'arena' ? 'Postar' : LABELS[id]}</span>
           </div>

@@ -1,14 +1,15 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useState } from 'react'
-import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, joinWatch, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
-  useMyGroup, usePendingGroup, useRequests, type Group } from '../lib/groups'
+import { createPortal } from 'react-dom'
+import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, enterGroup, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+  useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
-import { IconCamera, IconTrophy, IconUser, IconX } from './Icons'
+import { IconBell, IconCamera, IconTrophy, IconUser, IconX } from './Icons'
 
-type Step = 'home' | 'create' | 'join' | 'sent' | 'done'
+type Step = 'home' | 'create' | 'join' | 'done'
 const slide = { initial: { opacity: 0, x: 30 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -30 }, transition: { duration: 0.22, ease: [0.22, 1, 0.36, 1] } }
 
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
@@ -19,7 +20,6 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
   const [emoji, setEmoji] = useState('🍺')
   const [q, setQ] = useState('')
   const [made, setMade] = useState<Group | null>(null)
-  const [asked, setAsked] = useState<Group | null>(null)
   const [err, setErr] = useState('')
 
   const create = () => {
@@ -28,7 +28,8 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
     const g: Group = { id: 'new', name: name.trim(), emoji, code: newCode(name), members: 1, owner: 'você', mine: true }
     setMade(g); setMyGroup(g); setStep('done'); simulateRequest()
   }
-  const ask = (g: Group) => { buzz([10, 30, 10]); requestJoin(g); setAsked(g); setStep('sent') }
+  // Pedir pra entrar: o pedido vai pro sininho do perfil e aparece um aviso pequeno no canto
+  const ask = (g: Group) => { buzz([10, 30, 10]); requestJoin(g); onDone() }
   const qq = q.trim().toLowerCase()
   const list = MOCK_GROUPS.filter((g) => !qq || g.name.toLowerCase().includes(qq))
   const invite = made ? `https://wa.me/?text=${encodeURIComponent(`Entra no meu grupo ${made.emoji} ${made.name} no Beer Rats! 🍺 Procura por "${made.name}" e pede pra entrar: https://beerrats.vercel.app`)}` : ''
@@ -95,11 +96,6 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDo
           </motion.div>
         )}
 
-        {step === 'sent' && asked && (
-          <motion.div key="sent" className="gp__step" {...slide}>
-            <SentWait group={asked} onDone={onDone} />
-          </motion.div>
-        )}
 
         {step === 'done' && made && (
           <motion.div key="done" className="gp__step" {...slide}>
@@ -133,9 +129,11 @@ export function GroupsSheet() {
           <button className="icon-btn gsheet__x" onClick={() => setOpen(false)} aria-label="Fechar"><IconX /></button>
           {pending ? (
             <div className="gp__step">
-              <div className="gp__hero">⏳</div>
-              <h2>Esperando aceitar</h2>
-              <p className="gp__sub">Você pediu pra entrar no {pending.emoji} <b>{pending.name}</b>. O <b>@{pending.owner}</b> precisa aceitar.</p>
+              <div className="gp__hero">{pending.accepted ? '✅' : '⏳'}</div>
+              <h2>{pending.accepted ? 'Pedido aceito!' : 'Esperando aceitar'}</h2>
+              <p className="gp__sub">{pending.accepted
+                ? <>O <b>@{pending.owner}</b> aceitou. Abre o sininho 🔔 no seu perfil pra entrar no {pending.emoji} <b>{pending.name}</b>.</>
+                : <>Você pediu pra entrar no {pending.emoji} <b>{pending.name}</b>. O <b>@{pending.owner}</b> precisa aceitar — a resposta chega no sininho 🔔.</>}</p>
               <button className="gp__skip" onClick={() => { cancelRequest(); buzz(8) }}>Cancelar pedido</button>
             </div>
           ) : (
@@ -173,24 +171,6 @@ export function GroupsAnnounce() {
         </motion.div>
       )}
     </AnimatePresence>
-  )
-}
-
-// Esperando o criador aceitar → some o carregamento e aparece o "Bora beber" → lista do grupo
-function SentWait({ group, onDone }: { group: Group; onDone: () => void }) {
-  const mine = useMyGroup()
-  useEffect(() => { joinWatch.active++; return () => { joinWatch.active-- } }, [])
-  const accepted = mine?.id === group.id
-  useEffect(() => { if (accepted) buzz([20, 40, 20, 40, 30]) }, [accepted])
-  if (accepted && mine) return <JoinedFlow group={mine} onClose={onDone} />
-  return (
-    <>
-      <motion.div className="gp__hero" initial={{ scale: 0, rotate: -20 }} animate={{ scale: 1, rotate: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 14 }}>📨</motion.div>
-      <h2>Pedido enviado!</h2>
-      <p className="gp__sub">Agora o <b>@{group.owner}</b>, que criou o {group.emoji} <b>{group.name}</b>, precisa aceitar.</p>
-      <div className="gp__waitbar"><motion.i animate={{ x: ['-100%', '250%'] }} transition={{ duration: 1.4, repeat: Infinity, ease: 'easeInOut' }} /></div>
-      <p className="gp__waittxt">Esperando o @{group.owner} aceitar…</p>
-    </>
   )
 }
 
@@ -357,28 +337,114 @@ function DemoGroups() {
   )
 }
 
-// Pedido chegando pro criador do grupo: Aceitar ou Recusar
-export function GroupRequests() {
-  const reqs = useRequests()
-  const g = useMyGroup()
-  const { toast } = useStore()
-  const r = reqs[0]
+// Avisinho pequeno no canto de cima (não ocupa a tela)
+export function NotifPop() {
+  const [p, setP] = useState<{ text: string; icon: string; id: number } | null>(null)
+  useEffect(() => {
+    let t: ReturnType<typeof setTimeout>
+    const on = (e: Event) => { setP((e as CustomEvent).detail); buzz([10, 30, 10]); clearTimeout(t); t = setTimeout(() => setP(null), 3800) }
+    window.addEventListener('br:notif-pop', on)
+    return () => { window.removeEventListener('br:notif-pop', on); clearTimeout(t) }
+  }, [])
   return (
     <AnimatePresence>
-      {r && g?.mine && (
-        <motion.div key={r.id} className="greq" initial={{ y: -120, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -120, opacity: 0 }} transition={{ type: 'spring', stiffness: 380, damping: 30 }}>
-          <Avatar url={null} name={r.username} size={42} ring />
-          <div className="greq__txt">
-            <b>@{r.username}</b> quer entrar no {g.emoji} <b>{g.name}</b>
-          </div>
-          <div className="greq__btns">
-            <motion.button className="greq__no" whileTap={{ scale: 0.9 }} onClick={() => { buzz(10); answerRequest(r.id, false) }}>Recusar</motion.button>
-            <motion.button className="greq__yes" whileTap={{ scale: 0.9 }} onClick={() => { buzz([10, 30, 10]); answerRequest(r.id, true); toast(`@${r.username} entrou no ${g.name} 🍻`, 'quente') }}>Aceitar</motion.button>
-          </div>
+      {p && (
+        <motion.div key={p.id} className="npop" onClick={() => setP(null)} initial={{ opacity: 0, y: -16, scale: 0.92 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -12, scale: 0.95 }} transition={{ type: 'spring', stiffness: 460, damping: 30 }}>
+          <span className="npop__icon">{p.icon}</span>
+          <p>{p.text}</p>
         </motion.div>
       )}
     </AnimatePresence>
   )
+}
+
+const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : `${m} min` }
+
+function NotifItem({ n, onEnter }: { n: Notif; onEnter: () => void }) {
+  const g = n.group
+  if (n.kind === 'request') return (
+    <div className="nitem">
+      <Avatar url={null} name={n.user ?? ''} size={38} />
+      <div className="nitem__body">
+        <p><b>@{n.user}</b> quer entrar no seu grupo {g.emoji} <b>{g.name}</b></p>
+        <small>{ago(n.at)}</small>
+        {n.answer ? <span className={`nitem__done ${n.answer === 'aceito' ? 'is-ok' : ''}`}>{n.answer === 'aceito' ? '✅ Você aceitou' : 'Você recusou'}</span> : (
+          <div className="nitem__btns">
+            <motion.button className="nitem__no" whileTap={{ scale: 0.92 }} onClick={() => { buzz(10); answerRequest(n.id, false) }}>Recusar</motion.button>
+            <motion.button className="nitem__yes" whileTap={{ scale: 0.92 }} onClick={() => { buzz([10, 30, 10]); answerRequest(n.id, true) }}>Aceitar</motion.button>
+          </div>
+        )}
+      </div>
+    </div>
+  )
+  if (n.kind === 'accepted') return (
+    <div className="nitem">
+      <span className="nitem__ic nitem__ic--ok">✅</span>
+      <div className="nitem__body">
+        <p><b>@{n.user}</b> aceitou você no {g.emoji} <b>{g.name}</b>!</p>
+        <small>{ago(n.at)}</small>
+        {n.entered ? <span className="nitem__done is-ok">Você tá no grupo 🍻</span>
+          : <motion.button className="nitem__yes nitem__enter" whileTap={{ scale: 0.95 }} onClick={() => { buzz(10); onEnter(); enterGroup(n.id) }}>Entrar no grupo</motion.button>}
+      </div>
+    </div>
+  )
+  return (
+    <div className="nitem">
+      <span className="nitem__ic">📨</span>
+      <div className="nitem__body">
+        <p>Você pediu pra entrar no {g.emoji} <b>{g.name}</b>. Fala com o <b>@{n.user}</b>, dono do grupo, pra ele aceitar 😉</p>
+        <small>{ago(n.at)}</small>
+      </div>
+    </div>
+  )
+}
+
+// Sininho (só no seu perfil): abre a lista de notificações num quadradinho no canto
+export function NotifBell({ active }: { active: boolean }) {
+  const list = useNotifs()
+  const [open, setOpen] = useState(false)
+  const unread = list.some((n) => !n.read)
+  useEffect(() => { if (!active) setOpen(false) }, [active])
+  if (!PREVIEW_GRUPOS) return null
+  const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead() }
+  return (
+    <>
+      <button className="icon-btn icon-btn--glass nbell" onClick={toggle} aria-label="Notificações">
+        <IconBell size={19} />
+        {/* a mesma bolinha da aba Perfil "sobe" até aqui (layoutId) */}
+        {unread && active && <motion.span layoutId="notif-dot" className="ndot" transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>}
+      </button>
+      {createPortal(
+        <AnimatePresence>
+          {open && active && (
+            <>
+              <motion.div key="bg" className="npanel-bg" onClick={() => setOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} />
+              <motion.div key="panel" className="npanel" initial={{ opacity: 0, scale: 0.9, y: -10 }} animate={{ opacity: 1, scale: 1, y: 0 }} exit={{ opacity: 0, scale: 0.95, y: -8 }} transition={{ type: 'spring', stiffness: 460, damping: 32 }}>
+                <p className="npanel__title">Notificações</p>
+                {list.length === 0 ? <p className="npanel__empty">Nada por aqui ainda 🍺</p> : (
+                  <div className="npanel__list">
+                    {list.map((n, i) => (
+                      <motion.div key={n.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
+                        <NotifItem n={n} onEnter={() => setOpen(false)} />
+                      </motion.div>
+                    ))}
+                  </div>
+                )}
+              </motion.div>
+            </>
+          )}
+        </AnimatePresence>,
+        document.querySelector('.app') ?? document.body,
+      )}
+    </>
+  )
+}
+
+// Bolinha vermelha na aba Perfil (some de lá e aparece no sininho quando você abre o perfil)
+export function NavNotifDot({ active }: { active: boolean }) {
+  const list = useNotifs()
+  if (!PREVIEW_GRUPOS || active || !list.some((n) => !n.read)) return null
+  return <motion.span layoutId="notif-dot" className="ndot ndot--nav" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>
 }
 
 // Escolha de onde postar (na tela de nova foto)

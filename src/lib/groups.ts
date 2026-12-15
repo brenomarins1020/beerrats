@@ -3,7 +3,7 @@ import { PREVIEW_GRUPOS } from './preview'
 
 // Grupos — por enquanto só na preview: tudo fica salvo só neste aparelho (nada vai pro servidor).
 // Entrar num grupo = pedir pra entrar; o criador do grupo precisa aceitar.
-export type Group = { id: string; name: string; emoji: string; code: string; members: number; owner: string; mine?: boolean; pending?: boolean }
+export type Group = { id: string; name: string; emoji: string; code: string; members: number; owner: string; mine?: boolean; pending?: boolean; accepted?: boolean }
 
 export const MOCK_GROUPS: Group[] = [
   { id: 'g1', name: 'Rep Kzona', emoji: '🐀', code: 'KZN482', members: 12, owner: 'ratao' },
@@ -17,6 +17,7 @@ export const GROUP_EMOJIS = ['🍺', '🍻', '🐀', '🔥', '🎉', '🏆', '�
 const KEY = 'br_pv_group'
 // A preview sempre começa do zero (sem grupo) ao abrir o link
 if (PREVIEW_GRUPOS) localStorage.removeItem(KEY)
+
 
 const read = (): Group | null => { try { return JSON.parse(localStorage.getItem(KEY) ?? 'null') } catch { return null } }
 export function setMyGroup(g: Group | null) {
@@ -43,41 +44,65 @@ export const newCode = (name: string) =>
 // Abrir a tela de grupos de qualquer lugar
 export const openGroups = () => window.dispatchEvent(new Event('br:groups-open'))
 
-export const joinWatch = { active: 0 }
+// ===== Notificações (sininho no perfil) — na preview tudo é simulado neste aparelho =====
+export type Notif = {
+  id: string; at: number; read: boolean
+  kind: 'sent' | 'accepted' | 'request'
+  group: Group; user?: string // quem pediu (request) ou o dono (accepted)
+  answer?: 'aceito' | 'recusado' // request respondido
+  entered?: boolean // accepted: já entrou no grupo
+}
+let notifs: Notif[] = []
+const emitN = () => window.dispatchEvent(new Event('br:notifs'))
+const addNotif = (n: Omit<Notif, 'id' | 'at' | 'read'>) => { notifs = [{ ...n, id: 'n' + Date.now() + Math.random(), at: Date.now(), read: false }, ...notifs]; emitN() }
+export const notifPop = (text: string, icon = '🔔') => window.dispatchEvent(new CustomEvent('br:notif-pop', { detail: { text, icon, id: Date.now() } }))
+export function markNotifsRead() { if (notifs.some((n) => !n.read)) { notifs = notifs.map((n) => ({ ...n, read: true })); emitN() } }
+export function useNotifs() {
+  const [n, setN] = useState(notifs)
+  useEffect(() => {
+    const on = () => setN(notifs)
+    window.addEventListener('br:notifs', on)
+    return () => window.removeEventListener('br:notifs', on)
+  }, [])
+  return n
+}
 
-// Pedir pra entrar: na preview o criador "aceita" sozinho depois de uns segundos
+// Pedir pra entrar: vai pro sininho; na preview o dono "aceita" sozinho depois de uns segundos
 let acceptTimer: ReturnType<typeof setTimeout> | undefined
 export function requestJoin(g: Group) {
   setMyGroup({ ...g, pending: true })
+  addNotif({ kind: 'sent', group: g, user: g.owner })
+  notifPop(`Pedido enviado pro ${g.emoji} ${g.name}! Fala com o @${g.owner}, dono do grupo, pra ele aceitar 😉`, '📨')
   clearTimeout(acceptTimer)
   acceptTimer = setTimeout(() => {
     const cur = read()
     if (!cur?.pending || cur.id !== g.id) return
-    const joined = { ...cur, pending: false, members: cur.members + 1 }
-    setMyGroup(joined)
-    // se a tela do pedido ainda estiver aberta, ela mesma mostra o "aceito"; senão aparece a animação por cima de tudo
-    if (!joinWatch.active) window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
-  }, 5000)
+    setMyGroup({ ...cur, accepted: true })
+    addNotif({ kind: 'accepted', group: cur, user: cur.owner })
+    notifPop(`@${cur.owner} aceitou você no ${cur.emoji} ${cur.name}! Vê no sininho 🔔`, '✅')
+  }, 6000)
 }
 export function cancelRequest() { clearTimeout(acceptTimer); setMyGroup(null) }
+// Toca em "Entrar no grupo" na notificação de aceito
+export function enterGroup(id: string) {
+  const cur = read()
+  if (!cur) return
+  const joined = { ...cur, pending: false, accepted: false, members: cur.members + 1 }
+  setMyGroup(joined)
+  notifs = notifs.map((n) => (n.id === id ? { ...n, entered: true } : n)); emitN()
+  window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
+}
 
-// Pedidos que chegam pro criador do grupo (na preview: chega um pedido de exemplo depois de criar)
-export type JoinRequest = { id: string; username: string }
-let requests: JoinRequest[] = []
-const emitReq = () => window.dispatchEvent(new Event('br:group-requests'))
+// Pedidos que chegam pro dono do grupo (na preview: chega um pedido de exemplo depois de criar)
 export function simulateRequest() {
-  setTimeout(() => { requests = [...requests, { id: 'r' + Date.now(), username: 'xoxinha' }]; emitReq() }, 6000)
+  setTimeout(() => {
+    const g = read()
+    if (!g?.mine) return
+    addNotif({ kind: 'request', group: g, user: 'xoxinha' })
+    notifPop(`@xoxinha quer entrar no seu grupo ${g.emoji} ${g.name}`, '👋')
+  }, 6000)
 }
 export function answerRequest(id: string, accept: boolean) {
-  requests = requests.filter((r) => r.id !== id); emitReq()
+  notifs = notifs.map((n) => (n.id === id ? { ...n, answer: accept ? 'aceito' : 'recusado' } : n)); emitN()
   if (accept) { const g = read(); if (g) setMyGroup({ ...g, members: g.members + 1 }) }
-}
-export function useRequests() {
-  const [r, setR] = useState(requests)
-  useEffect(() => {
-    const on = () => setR(requests)
-    window.addEventListener('br:group-requests', on)
-    return () => window.removeEventListener('br:group-requests', on)
-  }, [])
-  return r
 }
