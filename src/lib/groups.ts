@@ -2,7 +2,9 @@ import { useEffect, useState } from 'react'
 import { PREVIEW_GRUPOS } from './preview'
 
 // Grupos — por enquanto só na preview: tudo fica salvo só neste aparelho (nada vai pro servidor)
-export type Group = { id: string; name: string; emoji: string; code: string; members: number }
+// Grupos são fechados: pra entrar precisa da senha que quem criou definiu
+export type Group = { id: string; name: string; emoji: string; code: string; members: number; password?: string }
+export const DEMO_PASSWORD = '1234' // senha dos grupos de exemplo da preview
 
 export const MOCK_GROUPS: Group[] = [
   { id: 'g1', name: 'Rep Kzona', emoji: '🐀', code: 'KZN482', members: 12 },

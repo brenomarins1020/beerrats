@@ -244,7 +244,7 @@ export function Arena() {
   }, [topId, tab, bounceL, bounceR])
 
   return (
-    <div className="screen arena" ref={arenaRef}>
+    <div className={`screen arena ${PREVIEW_GRUPOS ? 'arena--scoped' : ''}`} ref={arenaRef}>
       <header className="arena__head">
         {NEW ? (
           <>
