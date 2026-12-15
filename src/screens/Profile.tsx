@@ -194,7 +194,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
           </motion.div>
         )}
       </AnimatePresence>
-      {mine && !asOverlay && <PhotoSourceSheet open={postSheet} onClose={() => setPostSheet(false)} onFile={setPostFile} />}
+      {mine && !asOverlay && <PhotoSourceSheet open={postSheet} onClose={() => setPostSheet(false)} onFile={setPostFile} cameraOnly />}
       <AnimatePresence>{raw && <AvatarCropper file={raw} onCancel={() => setRaw(null)} onDone={onCropped} />}</AnimatePresence>
       <AnimatePresence>
         {coverPicker && u && (

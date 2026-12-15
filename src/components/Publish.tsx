@@ -6,7 +6,7 @@ import { Camera, hasAppCamera } from './Camera'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
-import { IconCamera, IconImage, IconX } from './Icons'
+import { IconCamera, IconX } from './Icons'
 import { showStreak } from './Streak'
 import { PREVIEW_FOGO } from '../lib/preview'
 
@@ -17,15 +17,16 @@ export function PublishFab() {
   const { tab, viewing, postMenu: open, setPostMenu: setOpen, postFile: file, setPostFile: setFile } = useStore()
   const onArena = tab === 'arena' && !viewing
   const camRef = useRef<HTMLInputElement>(null)
-  const galRef = useRef<HTMLInputElement>(null)
   const [cam, setCam] = useState(false)
 
   useEffect(() => { if (!onArena) setOpen(false) }, [onArena]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Só dá pra postar foto tirada na hora: com a câmera do app, abre direto
+  useEffect(() => { if (open && hasAppCamera()) { setOpen(false); setCam(true) } }, [open]) // eslint-disable-line react-hooks/exhaustive-deps
 
-  const pick = (kind: 'cam' | 'gal') => {
+  const pick = () => {
     buzz(10)
-    if (kind === 'cam' && hasAppCamera()) setCam(true)
-    else (kind === 'cam' ? camRef : galRef).current?.click()
+    if (hasAppCamera()) setCam(true)
+    else camRef.current?.click()
     setOpen(false)
   }
   const onFile = (e: React.ChangeEvent<HTMLInputElement>, cam = false) => {
@@ -39,7 +40,6 @@ export function PublishFab() {
   return (
     <>
       <input ref={camRef} className="pick-cam" type="file" accept="image/*" capture="environment" hidden onChange={(e) => onFile(e, true)} />
-      <input ref={galRef} className="pick-gal" type="file" accept="image/*" hidden onChange={onFile} />
 
       <Camera open={cam} facing="environment" onClose={() => setCam(false)} onCapture={setFile} onNative={() => camRef.current?.click()} />
 
@@ -54,9 +54,8 @@ export function PublishFab() {
               variants={{ show: {}, hidden: {} }}>
               {[
                 { k: 'cam' as const, label: 'Tirar foto', Icon: IconCamera },
-                { k: 'gal' as const, label: 'Biblioteca de fotos', Icon: IconImage },
               ].map(({ k, label, Icon }) => (
-                <motion.button key={k} className="fab-option" onClick={() => pick(k)}
+                <motion.button key={k} className="fab-option" onClick={pick}
                   variants={{ hidden: { opacity: 0, y: 10 }, show: { opacity: 1, y: 0 } }}
                   transition={{ duration: 0.16, ease: 'easeOut' }} whileTap={{ scale: 0.94 }}>
                   <span className="fab-option__icon"><Icon size={20} /></span>
