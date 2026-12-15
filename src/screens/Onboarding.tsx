@@ -11,7 +11,6 @@ import { FloatField } from '../components/FloatField'
 import { canonicalCollege } from '../lib/colleges'
 import { IconCamera, IconImage } from '../components/Icons'
 import { GroupPicker } from '../components/Groups'
-import type { Group } from '../lib/groups'
 
 export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void } } = {}) {
   const { session, updateUser, setOnboarding, toast } = useStore()
@@ -30,9 +29,9 @@ export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void
   const u = pv ? { username: pv.username } : session!.user
 
   // Preview de grupos: no lugar da faculdade vem o passo do grupo (nada é salvo de verdade)
-  const finishPv = (g: Group | null) => {
+  const finishPv = () => {
     pv?.onDone()
-    toast(g ? `Bem-vindo, @${u.username}! Você tá no ${g.emoji} ${g.name} 🍺` : `Bem-vindo, @${u.username} 🍺`, 'quente')
+    toast(`Bem-vindo, @${u.username} 🍺`, 'quente')
   }
 
   const finish = async () => {
@@ -74,7 +73,7 @@ export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void
           </motion.section>
         ) : step === 2 ? (
           <motion.section key="s2" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
-            <GroupPicker onDone={finishPv} onSkip={() => finishPv(null)} skipLabel="Pular por enquanto" />
+            <GroupPicker onDone={finishPv} onSkip={finishPv} skipLabel="Pular por enquanto" />
           </motion.section>
         ) : (
           <motion.section key="s1" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>

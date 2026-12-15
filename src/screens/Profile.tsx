@@ -16,11 +16,12 @@ import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
 import { Fire, StreakSaveRow } from '../components/Streak'
 import { PREVIEW_GRUPOS } from '../lib/preview'
-import { openGroups, useMyGroup } from '../lib/groups'
+import { openGroups, useMyGroup, usePendingGroup } from '../lib/groups'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
   const group = useMyGroup()
+  const pendingGroup = usePendingGroup()
   const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost, bump } = useStore()
   const [postSheet, setPostSheet] = useState(false)
   const [collegeOpen, setCollegeOpen] = useState(false)
@@ -141,7 +142,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <h2>@{u.username} <Fire n={u.streak} /></h2>
             {PREVIEW_GRUPOS ? (mine && !asOverlay && (
               <button className="profile__group" onClick={openGroups}>
-                {group ? <>{group.emoji} {group.name} <small>Trocar</small></> : <>👥 Entrar num grupo</>}
+                {group ? <>{group.emoji} {group.name} <small>Trocar</small></> : pendingGroup ? <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></> : <>👥 Entrar num grupo</>}
               </button>
             )) : mine && !asOverlay ? (
               <button className="profile__college profile__college--edit" onClick={() => { setCollegeDraft(u.college ?? ''); setCollegeOpen(true) }}>
