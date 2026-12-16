@@ -29,6 +29,8 @@ const MESSAGES: Record<string, string> = {
   already_member: 'Você já tá nesse grupo',
   not_group_owner: 'Só o dono do grupo pode fazer isso',
   not_in_group: 'Você não tá mais nesse grupo',
+  group_limit: 'Você já está em 3 grupos (o máximo)',
+  user_group_limit: 'Essa pessoa já está em 3 grupos (o máximo)',
 }
 
 export class ApiError extends Error {
@@ -80,15 +82,15 @@ export const api = {
   saveStreak: (token: string) => rpc<StreakStatus>('br_save_streak', { p_token: token }),
   ranking: () => rpc<User[]>('br_ranking', { p_limit: 200 }),
   rankingGroups: () => rpc<GroupRank[]>('br_ranking_groups'),
-  rankingGroup: (token: string) => rpc<User[]>('br_ranking_group', { p_token: token }),
+  rankingGroup: (token: string, id: string) => rpc<User[]>('br_ranking_group', { p_token: token, p_group_id: id }),
   arenaGroup: (token: string) => rpc<Post[]>('br_arena_group', { p_token: token, p_limit: 30 }),
   groupsSearch: (token: string, q: string, id: string | null = null) => rpc<Group[]>('br_groups_search', { p_token: token, p_q: q, p_id: id }),
   groupCreate: (token: string, name: string, photo: string | null) => rpc<Group>('br_group_create', { p_token: token, p_name: name, p_photo_url: photo }),
   groupRequest: (token: string, id: string) => rpc<Group>('br_group_request', { p_token: token, p_group_id: id }),
-  groupCancel: (token: string) => rpc<void>('br_group_cancel', { p_token: token }),
+  groupCancel: (token: string, id: string) => rpc<void>('br_group_cancel', { p_token: token, p_group_id: id }),
   groupAnswer: (token: string, id: string, accept: boolean) => rpc<void>('br_group_answer', { p_token: token, p_request_id: id, p_accept: accept }),
-  groupLeave: (token: string) => rpc<void>('br_group_leave', { p_token: token }),
-  groupSetPhoto: (token: string, url: string) => rpc<Group>('br_group_set_photo', { p_token: token, p_photo_url: url }),
+  groupLeave: (token: string, id: string) => rpc<void>('br_group_leave', { p_token: token, p_group_id: id }),
+  groupSetPhoto: (token: string, id: string, url: string) => rpc<Group>('br_group_set_photo', { p_token: token, p_photo_url: url, p_group_id: id }),
   myGroup: (token: string) => rpc<MyGroup>('br_my_group', { p_token: token }),
   groupNotifs: (token: string) => rpc<GroupNotif[]>('br_group_notifs', { p_token: token }),
   profile: (token: string | null, username: string) =>

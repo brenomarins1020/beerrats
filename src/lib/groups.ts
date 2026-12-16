@@ -1,12 +1,14 @@
 import { useEffect, useState } from 'react'
 import { api, uploadImage } from './api'
-import type { CommentOnMe, Group, GroupMember, GroupNotif } from './types'
+import type { CommentOnMe, Group, GroupNotif, MyGroupItem } from './types'
 
-// Grupos: cada pessoa fica em 1 grupo. Entrar = pedir; o dono do grupo aceita ou recusa.
+// Grupos: cada pessoa pode estar em até 3 grupos. Entrar = pedir; o dono do grupo aceita ou recusa.
+// Os pontos da pessoa contam pra todos os grupos em que ela está.
 // Tudo vem do servidor; este arquivo guarda o estado e avisa as telas quando muda.
 
-type State = { group: Group | null; members: GroupMember[]; pending: Group | null; loaded: boolean }
-let state: State = { group: null, members: [], pending: null, loaded: false }
+export const MAX_GROUPS = 3
+type State = { groups: MyGroupItem[]; pendings: Group[]; loaded: boolean }
+let state: State = { groups: [], pendings: [], loaded: false }
 let token = ''
 let me = ''
 const emit = () => window.dispatchEvent(new Event('br:group'))
@@ -20,24 +22,26 @@ function useGroupState() {
   }, [])
   return s
 }
-// Grupo em que já estou
-export const useMyGroup = () => useGroupState().group
-// Pedido esperando o dono aceitar
-export const usePendingGroup = () => useGroupState().pending
-export const useGroupMembers = () => useGroupState().members
+// Grupos em que já estou (na ordem em que entrei)
+export const useMyGroups = () => useGroupState().groups
+// Pedidos esperando o dono aceitar
+export const usePendingGroups = () => useGroupState().pendings
 export const useGroupsLoaded = () => useGroupState().loaded
 
 // Quem eu sou (chamado quando a sessão muda)
 export function setGroupsSession(t: string, username: string) {
   if (t === token) return
   token = t; me = username
-  state = { group: null, members: [], pending: null, loaded: false }
+  state = { groups: [], pendings: [], loaded: false }
   notifs = []; firstSync = true
   emit(); emitN()
   if (t) { void refreshGroup(); void refreshNotifs() }
 }
 
-const joinedKey = () => 'br_group_joined_' + me
+// grupos em que já mostrei a animação de "você entrou"
+const joinedKey = () => 'br_groups_joined_' + me
+const joinedSeen = (): string[] => { try { return JSON.parse(localStorage.getItem(joinedKey()) ?? '[]') } catch { return [] } }
+const markJoined = (id: string) => { const l = joinedSeen(); if (!l.includes(id)) localStorage.setItem(joinedKey(), JSON.stringify([...l, id].slice(-20))) }
 export async function refreshGroup() {
   if (!token) return
   const t = token
@@ -45,19 +49,19 @@ export async function refreshGroup() {
     const r = await api.myGroup(t)
     if (t !== token) return
     const was = state
-    state = { group: r.group, members: r.members ?? [], pending: r.pending, loaded: true }
+    state = { groups: Array.isArray(r.groups) ? r.groups : [], pendings: Array.isArray(r.pendings) ? r.pendings : [], loaded: true }
     emit()
     // aceitaram meu pedido: entra no grupo na hora com a animação (uma vez por grupo)
-    const g = r.group
-    if (g && !g.mine && localStorage.getItem(joinedKey()) !== g.id && (was.loaded ? was.group?.id !== g.id : true)) {
-      localStorage.setItem(joinedKey(), g.id)
-      window.dispatchEvent(new CustomEvent('br:group-joined', { detail: g }))
-    }
-    if (g?.mine) localStorage.setItem(joinedKey(), g.id)
+    const seen = joinedSeen()
+    // primeira vez neste aparelho: só marca (quem já estava no grupo não vê a animação de novo)
+    const quiet = !was.loaded && seen.length === 0
+    const fresh = state.groups.filter((g) => !g.mine && !seen.includes(g.id))
+    state.groups.forEach((g) => markJoined(g.id))
+    if (!quiet && fresh[0]) window.dispatchEvent(new CustomEvent('br:group-joined', { detail: fresh[0] }))
   } catch { /* sem rede: tenta de novo depois */ }
 }
 
-// Abrir a tela de grupos de qualquer lugar (com um grupo em destaque, vindo de um link de convite)
+// Abrir a tela de grupos de qualquer lugar (com um grupo em destaque: meu grupo ou um link de convite)
 export const openGroups = (focusId?: string) => window.dispatchEvent(new CustomEvent('br:groups-open', { detail: focusId ?? null }))
 export const groupLink = (g: { id: string }) => `https://beerrats.vercel.app/?g=${g.id}`
 
@@ -66,35 +70,36 @@ const dataUrlToBlob = async (url: string) => (await fetch(url)).blob()
 export async function createGroup(name: string, photo?: string) {
   const photo_url = photo ? await uploadImage(await dataUrlToBlob(photo), 'avatars') : null
   const g = await api.groupCreate(token, name, photo_url)
-  localStorage.setItem(joinedKey(), g.id)
+  markJoined(g.id)
   await refreshGroup()
   return g
 }
-export async function setGroupPhoto(photo: string) {
-  await api.groupSetPhoto(token, await uploadImage(await dataUrlToBlob(photo), 'avatars'))
+export async function setGroupPhoto(id: string, photo: string) {
+  await api.groupSetPhoto(token, id, await uploadImage(await dataUrlToBlob(photo), 'avatars'))
   await refreshGroup()
 }
 export async function requestJoin(g: Group) {
   await api.groupRequest(token, g.id)
-  state = { ...state, pending: { ...g, pending: true } }; emit()
-  notifPop(`Pedido enviado pro ${g.name}! Fala com o @${g.owner}, dono do grupo, pra ele aceitar 😉`, '📨')
+  state = { ...state, pendings: [...state.pendings.filter((x) => x.id !== g.id), { ...g, pending: true }] }; emit()
+  notifPop(`Pedido enviado pro ${g.name}! Fala com o @${g.owner}, dono do grupo, pra aceitar 😉`, '📨')
   void refreshGroup(); void refreshNotifs()
 }
-export async function cancelRequest() {
-  state = { ...state, pending: null }; emit()
-  await api.groupCancel(token).catch(() => {})
+export async function cancelRequest(id: string) {
+  state = { ...state, pendings: state.pendings.filter((x) => x.id !== id) }; emit()
+  await api.groupCancel(token, id).catch(() => {})
   void refreshGroup(); void refreshNotifs()
 }
-export async function leaveGroup() {
-  await api.groupLeave(token)
+export async function leaveGroup(id: string) {
+  await api.groupLeave(token, id)
   await refreshGroup()
 }
 export async function answerRequest(n: Notif, accept: boolean) {
+  const before = notifs
   notifs = notifs.map((x) => (x.id === n.id ? { ...x, status: accept ? 'accepted' : 'declined' } : x)); emitN()
   try {
     await api.groupAnswer(token, n.id.slice(1), accept)
     if (accept) notifPop(`@${n.user} já entrou no ${n.group?.name} 🍻`, '✅')
-  } catch (e) { notifPop((e as Error).message, '⚠️') }
+  } catch (e) { notifs = before; emitN(); notifPop((e as Error).message, '⚠️') }
   void refreshGroup(); void refreshNotifs()
 }
 

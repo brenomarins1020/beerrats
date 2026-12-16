@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
-import type { Post, User } from '../lib/types'
+import type { GroupRef, Post, User } from '../lib/types'
 import { COVERS, coverBg, isPhotoCover } from '../lib/covers'
 import { compressImage } from '../lib/image'
 import { Avatar } from '../components/Avatar'
@@ -15,12 +15,12 @@ import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
 import { Fire, StreakSaveRow } from '../components/Streak'
 import { GroupPic, NotifBell } from '../components/Groups'
-import { openGroups, useMyGroup, usePendingGroup } from '../lib/groups'
+import { openGroups, useMyGroups, usePendingGroups } from '../lib/groups'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
-  const group = useMyGroup()
-  const pendingGroup = usePendingGroup()
+  const myGroups = useMyGroups()
+  const pendingGroup = usePendingGroups()[0]
   const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost } = useStore()
   const [postSheet, setPostSheet] = useState(false)
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
@@ -148,10 +148,12 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
           <div className="profile__id is-pv">
             <h2>@{u.username} <Fire n={u.streak} /></h2>
             {mine && !asOverlay ? (
-              <button className="profile__group" onClick={() => openGroups()}>
-                {group ? <><GroupPic g={group} className="profile__gpic" /> {group.name}</> : pendingGroup ? <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></> : <>👥 Entrar num grupo</>}
-              </button>
-            ) : u.group ? <p className="profile__group is-static"><GroupPic g={u.group} className="profile__gpic" /> {u.group.name}</p> : null}
+              myGroups.length ? <GroupNames groups={myGroups} onOpen={(id) => openGroups(id)} /> : (
+                <button className="profile__group" onClick={() => openGroups()}>
+                  {pendingGroup ? <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></> : <>👥 Entrar num grupo</>}
+                </button>
+              )
+            ) : (u.groups?.length || u.group) ? <GroupNames groups={u.groups?.length ? u.groups : [u.group!]} /> : null}
             {!(mine && !asOverlay) && <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
             {mine && !asOverlay && <StreakSaveRow />}
             {mine && !asOverlay && (
@@ -215,5 +217,22 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
         )}
       </AnimatePresence>
     </div>
+  )
+}
+
+// Grupos na bio, na mesma linha: "Rep dos Ratos, Bar do Zé, Os Ratões" (no meu perfil cada nome abre o grupo)
+function GroupNames({ groups, onOpen }: { groups: GroupRef[]; onOpen?: (id: string) => void }) {
+  return (
+    <p className={`profile__groups ${onOpen ? '' : 'is-static'}`}>
+      <GroupPic g={groups[0]} className="profile__gpic" />
+      <span className="profile__groups-txt">
+        {groups.map((g, i) => (
+          <span key={g.id}>
+            {onOpen ? <button className="profile__gname" onClick={() => onOpen(g.id)}>{g.name}</button> : <b className="profile__gname">{g.name}</b>}
+            {i < groups.length - 1 && ', '}
+          </span>
+        ))}
+      </span>
+    </p>
   )
 }

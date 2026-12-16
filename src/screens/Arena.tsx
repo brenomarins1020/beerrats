@@ -5,7 +5,7 @@ import { onCommentsLive } from '../lib/live'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { PREVIEW_ARENA } from '../lib/preview'
-import { openGroups, useMyGroup } from '../lib/groups'
+import { openGroups, useMyGroups } from '../lib/groups'
 import { Fire } from '../components/Streak'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
@@ -74,7 +74,10 @@ export function Arena() {
   const demoNew = useRef(false)
   const [queueAll, setQueue] = useState<Post[] | null>(null)
   // Geral (todo mundo) ou só as fotos do meu grupo
-  const group = useMyGroup()
+  // fotos de todos os meus grupos juntas (cada uma diz de qual grupo é)
+  const groups = useMyGroups()
+  const group = groups[0] ?? null
+  const gKey = groups.map((g) => g.id).join(',')
   // Quem tem grupo já abre a Arena no grupo; quando acabam as fotos do grupo, passa pro Geral
   const [scope, setScope] = useState<'geral' | 'grupo'>(group ? 'grupo' : 'geral')
   const [gq, setGq] = useState<Post[] | null>(null)
@@ -86,8 +89,8 @@ export function Arena() {
       d.forEach((p) => preload(p.image_url))
       setGq(d.filter((p) => !voted.current.has(p.id)))
     } catch { setGq((q) => q ?? []) }
-  }, [session, group?.id]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setGq(null); gVoted.current = 0; setScope(group ? 'grupo' : 'geral'); void fetchGroup() }, [group?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [session, gKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setGq(null); gVoted.current = 0; setScope(group ? 'grupo' : 'geral'); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const inGroup = scope === 'grupo' && !!group
   useEffect(() => {
     if (!inGroup || !gq || gq.length) return
@@ -299,7 +302,7 @@ export function Arena() {
       {(
         <div className="scope arena__scope">
           <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); if (gq && !gq.length) { toast('Sem fotos novas no grupo por enquanto 🍻', 'info'); void fetchGroup(); return } setScope('grupo') }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
+          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); if (gq && !gq.length) { toast('Sem fotos novas no grupo por enquanto 🍻', 'info'); void fetchGroup(); return } setScope('grupo') }}>{groups.length > 1 ? '👥 Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
         </div>
       )}
 

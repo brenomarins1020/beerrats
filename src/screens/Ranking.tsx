@@ -12,7 +12,7 @@ import { buzz } from '../lib/haptics'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 import { Fire } from '../components/Streak'
-import { openGroups, useMyGroup } from '../lib/groups'
+import { openGroups, useMyGroups } from '../lib/groups'
 import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
 
 type Scope = 'geral' | 'grupos' | 'grupo'
@@ -21,10 +21,13 @@ type Row = { id: string; name: string; points: number; me: boolean; sub?: string
 
 export function Ranking() {
   const { session, refreshKey, openProfile, tab } = useStore()
-  const group = useMyGroup()
+  const groups = useMyGroups()
+  const [gid, setGid] = useState<string | null>(null)
+  // grupo escolhido na aba "Meu grupo" (o primeiro, se não escolheu)
+  const group = groups.find((g) => g.id === gid) ?? groups[0] ?? null
   const [scope, setScope] = useState<Scope>('geral')
   const [users, setUsers] = useState<User[] | null>(null)
-  const [groups, setGroups] = useState<GroupRank[] | null>(null)
+  const [ranked, setRanked] = useState<GroupRank[] | null>(null)
   const [mine, setMine] = useState<User[] | null>(null)
   const [sharing, setSharing] = useState(false)
   const token = session?.token
@@ -32,9 +35,10 @@ export function Ranking() {
   // Busca os três rankings (geral, entre grupos e dentro do meu grupo)
   const loadAll = useCallback(() => {
     api.ranking().then(setUsers).catch(() => setUsers((u) => u ?? []))
-    api.rankingGroups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => setGroups((g) => g ?? []))
-    if (token) api.rankingGroup(token).then((m) => setMine(Array.isArray(m) ? m : [])).catch(() => setMine((m) => m ?? []))
-  }, [token])
+    api.rankingGroups().then((g) => setRanked(Array.isArray(g) ? g : [])).catch(() => setRanked((g) => g ?? []))
+    if (token && group) api.rankingGroup(token, group.id).then((m) => setMine(Array.isArray(m) ? m : [])).catch(() => setMine((m) => m ?? []))
+    else setMine([])
+  }, [token, group?.id])
   useEffect(() => { loadAll() }, [refreshKey, tab, group?.id, loadAll])
 
   // Ao vivo: o banco avisa a cada voto/foto e o ranking é buscado de novo na hora.
@@ -63,11 +67,11 @@ export function Ranking() {
     pic: (size, ring) => <Avatar url={u.avatar_url} name={u.username} size={size} ring={ring} />, open: () => openProfile(u.username),
   })
   const groupRow = (g: GroupRank): Row => ({
-    id: g.id, name: g.name, points: g.points, me: g.id === group?.id, sub: `${g.members} ${g.members === 1 ? 'membro' : 'membros'}`,
+    id: g.id, name: g.name, points: g.points, me: groups.some((x) => x.id === g.id), sub: `${g.members} ${g.members === 1 ? 'membro' : 'membros'}`,
     pic: (size) => <span className="rgpic" style={{ width: size, height: size, fontSize: size * 0.5 }}><GroupPic g={g} /></span>,
-    open: () => { if (g.id === group?.id) { buzz(6); setScope('grupo') } else openGroups(g.id) },
+    open: () => { if (groups.some((x) => x.id === g.id)) { buzz(6); setMine(null); setGid(g.id); setScope('grupo') } else openGroups(g.id) },
   })
-  const list = scope === 'grupos' ? groups : scope === 'grupo' ? mine : users
+  const list = scope === 'grupos' ? ranked : scope === 'grupo' ? mine : users
   const rows: Row[] | null = list === null ? null : scope === 'grupos' ? (list as GroupRank[]).map(groupRow) : (list as User[]).map(userRow)
   const people = scope === 'grupo' ? mine ?? [] : users ?? []
   const place = scope === 'grupo' && group ? group.name : null
@@ -90,10 +94,19 @@ export function Ranking() {
             <button className={scope === 'geral' ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
             <button className={scope === 'grupos' ? 'is-on' : ''} onClick={() => { buzz(6); setScope('grupos') }}>👥 Grupos</button>
             <button className={scope === 'grupo' ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>
-              {group ? <><GroupPic g={group} className="scope__pic" /> Meu grupo</> : '👤 Meu grupo'}
+              {groups.length > 1 ? 'Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> Meu grupo</> : '👤 Meu grupo'}
             </button>
           </div>
         </div>
+        {scope === 'grupo' && groups.length > 1 && (
+          <div className="scope ranking__groups">
+            {groups.map((g) => (
+              <button key={g.id} className={g.id === group?.id ? 'is-on' : ''} onClick={() => { if (g.id === group?.id) return; buzz(6); setMine(null); setGid(g.id) }}>
+                <GroupPic g={g} className="scope__pic" /> {g.name}
+              </button>
+            ))}
+          </div>
+        )}
       </header>
 
       {createPortal(

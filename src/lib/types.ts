@@ -13,6 +13,7 @@ export type User = {
   streak?: number
   max_streak?: number
   group?: GroupRef | null
+  groups?: GroupRef[]
 }
 
 export type Author = Pick<User, 'id' | 'username' | 'college' | 'avatar_url' | 'streak'>
@@ -49,6 +50,7 @@ export type CommentOnMe = Comment & { post_id: string; image_url: string }
 export type GroupRef = { id: string; name: string; photo_url: string | null }
 export type Group = GroupRef & { owner: string; mine: boolean; members: number; pending?: boolean; member?: boolean }
 export type GroupMember = { username: string; avatar_url: string | null; points: number; owner: boolean; me: boolean }
-export type MyGroup = { group: Group | null; members: GroupMember[]; pending: Group | null }
+export type MyGroupItem = Group & { list: GroupMember[] }
+export type MyGroup = { groups: MyGroupItem[]; pendings: Group[] }
 export type GroupNotif = { id: string; kind: 'request' | 'sent'; at: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; user: string; avatar_url: string | null; group: Group }
 export type GroupRank = GroupRef & { members: number; points: number; posts: number; rank: number }
