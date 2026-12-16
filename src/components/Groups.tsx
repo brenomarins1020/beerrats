@@ -11,9 +11,6 @@ import { GroupsDemo } from './GroupsDemo'
 import { IconBell, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'done'
-// Quantos grupos já existem, arredondado pra baixo num número "redondo": 4→3, 5→5, 6→5, 10→10, 13→10
-const STEPS_N = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000]
-const roundCount = (n: number) => STEPS_N.filter((x) => x <= n).pop() ?? n
 // Foto do grupo (ou o emoji, se não tiver foto)
 export function GroupPic({ g, className = '' }: { g: { emoji: string; photo?: string }; className?: string }) {
   return g.photo ? <span className={`${className} gpic`}><img src={g.photo} alt="" draggable={false} /></span> : <span className={className}>{g.emoji}</span>
@@ -77,7 +74,6 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
             <button className="gp__opt" onClick={() => { buzz(8); setStep('create') }}>
               <span className="gp__opt-ic">➕</span>
               <span><b>Criar um grupo</b><small>Você aceita quem pedir pra entrar</small></span>
-              <span className="gp__count">+{roundCount(MOCK_GROUPS.length)}</span>
             </button>
             {onSkip && <button className="gp__skip" onClick={onSkip}>{skipLabel}</button>}
           </motion.div>
