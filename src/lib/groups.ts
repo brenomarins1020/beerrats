@@ -51,6 +51,7 @@ export type Notif = {
   group: Group; user?: string // quem pediu (request) ou o dono (accepted)
   answer?: 'aceito' | 'recusado' // request respondido
   entered?: boolean // accepted: já entrou no grupo
+  withdrawn?: boolean // sent: você retirou o pedido
 }
 let notifs: Notif[] = []
 const emitN = () => window.dispatchEvent(new Event('br:notifs'))
@@ -84,7 +85,11 @@ export function requestJoin(g: Group) {
     window.dispatchEvent(new CustomEvent('br:group-joined', { detail: joined }))
   }, 6000)
 }
-export function cancelRequest() { clearTimeout(acceptTimer); setMyGroup(null) }
+export function cancelRequest() {
+  clearTimeout(acceptTimer); setMyGroup(null)
+  // o pedido que estava no sininho fica marcado como retirado
+  notifs = notifs.map((n) => (n.kind === 'sent' && !n.withdrawn ? { ...n, withdrawn: true } : n)); emitN()
+}
 // Toca em "Entrar no grupo" na notificação de aceito
 export function enterGroup(id: string) {
   const cur = read()

@@ -17,9 +17,9 @@ const roundCount = (n: number) => STEPS_N.filter((x) => x <= n).pop() ?? n
 const slide = { initial: { opacity: 0, x: 18 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -18 }, transition: { duration: 0.28, ease: [0.25, 1, 0.5, 1] } }
 
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
-export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não' }: { onDone: () => void; onSkip?: () => void; skipLabel?: string }) {
+export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 'home' }: { onDone: () => void; onSkip?: () => void; skipLabel?: string; start?: Step }) {
   const pending = usePendingGroup()
-  const [step, setStep] = useState<Step>('home')
+  const [step, setStep] = useState<Step>(start)
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState('🍺')
   const [q, setQ] = useState('')
@@ -150,7 +150,7 @@ export function GroupsSheet() {
   )
 }
 
-// Aviso pra quem já tem conta: "Chegaram os grupos" + Ver mais (só na preview ?preview=grupos)
+// Aviso pra quem já tem conta: "Chegaram os grupos" + Entrar em um grupo (só na preview ?preview=grupos)
 export function GroupsAnnounce() {
   const g = useMyGroup()
   const [open, setOpen] = useState(PREVIEW_GRUPOS && !PREVIEW_GRUPOS_NOVO && !g)
@@ -166,11 +166,11 @@ export function GroupsAnnounce() {
                 <div className="gcard__phone"><GroupsDemo /></div>
                 <h2>Chegaram os grupos! 👥</h2>
                 <p>Agora você pode postar só pra galera do seu grupo.</p>
-                <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Ver mais</motion.button>
+                <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Entrar em um grupo</motion.button>
                 <button className="gp__skip" onClick={() => setOpen(false)}>Agora não</button>
               </div>
             ) : (
-              <GroupPicker onDone={() => setOpen(false)} onSkip={() => setOpen(false)} />
+              <GroupPicker start="join" onDone={() => setOpen(false)} onSkip={() => setOpen(false)} />
             )}
           </motion.div>
         </motion.div>
@@ -277,8 +277,10 @@ export function NotifPop() {
       setPops((l) => [p, ...l].slice(0, 4))
       timers.push(setTimeout(() => setPops((l) => l.filter((x) => x.id !== p.id)), 6000))
     }
+    const clear = () => setPops([])
     window.addEventListener('br:notif-pop', on)
-    return () => { window.removeEventListener('br:notif-pop', on); timers.forEach(clearTimeout) }
+    window.addEventListener('br:notif-pops-clear', clear)
+    return () => { window.removeEventListener('br:notif-pop', on); window.removeEventListener('br:notif-pops-clear', clear); timers.forEach(clearTimeout) }
   }, [])
   const drop = (id: number) => setPops((l) => l.filter((x) => x.id !== id))
   return (
@@ -302,6 +304,8 @@ export function NotifPop() {
 const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : `${m} min` }
 
 function NotifItem({ n }: { n: Notif }) {
+  const pending = usePendingGroup()
+  const { ask } = useStore()
   const g = n.group
   if (n.kind === 'request') return (
     <div className="nitem">
@@ -334,6 +338,13 @@ function NotifItem({ n }: { n: Notif }) {
       <div className="nitem__body">
         <p>Você pediu pra entrar no {g.emoji} <b>{g.name}</b>. Fala com o <b>@{n.user}</b>, dono do grupo, pra ele aceitar 😉</p>
         <small>{ago(n.at)}</small>
+        {n.withdrawn ? <span className="nitem__done">Você retirou o pedido</span>
+          : pending?.id === g.id && (
+            <motion.button className="nitem__no nitem__enter" whileTap={{ scale: 0.95 }}
+              onClick={async () => { if (await ask({ title: `Retirar o pedido pro ${g.name}?`, ok: 'Retirar', danger: true })) { buzz(10); cancelRequest() } }}>
+              Retirar pedido
+            </motion.button>
+          )}
       </div>
     </div>
   )
@@ -347,7 +358,8 @@ export function NotifBell({ active }: { active: boolean }) {
   const flying = useFlying()
   useEffect(() => { if (!active) setOpen(false) }, [active])
   if (!PREVIEW_GRUPOS) return null
-  const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead() }
+  // abrindo o sino, os avisinhos do canto somem (já estão aqui na lista)
+  const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead(); window.dispatchEvent(new Event('br:notif-pops-clear')) }
   return (
     <>
       <button className="icon-btn icon-btn--glass nbell" onClick={toggle} aria-label="Notificações">
