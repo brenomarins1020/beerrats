@@ -11,6 +11,28 @@ type Facing = 'user' | 'environment'
 // Lente ultra-angular (0.5x) traseira, pelo nome que o celular dá pra câmera
 const ULTRA = /ultra|0[.,]5|grande.?angular|wide.?angle/i
 const FRONT = /front|frontal|user|facetime|selfie/i
+// câmera "virtual" do iPhone (tripla / dupla grande-angular): troca 1x ↔ 0.5x só no zoom, sem reabrir
+const MULTI = /triple|tripla|dual.?wide|dupla.?grande/i
+const MULTI_KEY = 'br_cam_multi'
+const readMulti = () => { try { const v = localStorage.getItem(MULTI_KEY); return v && v !== 'no' ? v : null } catch { return null } }
+const saveMulti = (v: string) => { try { localStorage.setItem(MULTI_KEY, v) } catch { /* */ } }
+const triedMulti = () => { try { return localStorage.getItem(MULTI_KEY) !== null } catch { return true } }
+// a câmera nova já mostra imagem de verdade? (as do iPhone soltam uns quadros pretos ao ligar)
+const lit = (() => {
+  let c: HTMLCanvasElement | null = null
+  return (v: HTMLVideoElement) => {
+    if (!v.videoWidth) return false
+    c ??= document.createElement('canvas')
+    c.width = 8; c.height = 8
+    const x = c.getContext('2d', { willReadFrequently: true })
+    if (!x) return true
+    x.drawImage(v, 0, 0, 8, 8)
+    const d = x.getImageData(0, 0, 8, 8).data
+    let sum = 0
+    for (let i = 0; i < d.length; i += 4) sum += d[i] + d[i + 1] + d[i + 2]
+    return sum / 64 / 3 > 6
+  }
+})()
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 // Sensor de movimento: no iPhone precisa pedir permissão num toque (chamar isso no clique de postar)
@@ -102,7 +124,9 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
 
   useEffect(() => { if (open) { setFacing(initial); setHalf(false) } else setFrozen(false) }, [open, initial])
 
-  const useUltra = half && back && !!ultraId
+  const [multiId, setMultiId] = useState<string | null>(readMulti)
+  const useUltra = half && back && !!ultraId && zoomMin >= 1
+  const useMulti = back && !useUltra && !!multiId
   useEffect(() => {
     if (!open) return
     let dead = false
@@ -111,7 +135,9 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
       try {
         const size = { width: { ideal: 1920 }, height: { ideal: 1920 } }
         const s = await navigator.mediaDevices.getUserMedia({
-          video: useUltra ? { deviceId: { exact: ultraId! }, ...size } : { facingMode: { ideal: facing }, ...size },
+          video: useUltra ? { deviceId: { exact: ultraId! }, ...size }
+            : useMulti ? { deviceId: { exact: multiId! }, ...size }
+            : { facingMode: { ideal: facing }, ...size },
           audio: false,
         })
         if (dead) { s.getTracks().forEach((t) => t.stop()); return }
@@ -121,23 +147,38 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
         await v.play().catch(() => {})
         setState('ready')
         // só tira o quadro congelado quando a câmera nova já mostrou imagem
-        const thaw = () => { if (!dead) setFrozen(false) }
-        const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback
-        if (rvfc) rvfc.call(v, () => setTimeout(thaw, 60))
-        else setTimeout(thaw, 180)
+        const t0 = performance.now()
+        const thaw = () => {
+          if (dead) return
+          if (lit(v) || performance.now() - t0 > 2500) setFrozen(false)
+          else requestAnimationFrame(thaw)
+        }
+        requestAnimationFrame(thaw)
         // procura a lente 0.5x (os nomes só aparecem depois de liberar a câmera)
         if (facing === 'environment') {
           const track = s.getVideoTracks()[0]
           const caps = (track?.getCapabilities?.() ?? {}) as { zoom?: { min: number } }
-          if (!useUltra) setZoomMin(caps.zoom && caps.zoom.min < 1 ? caps.zoom.min : 1)
-          const devs = await navigator.mediaDevices.enumerateDevices().catch(() => [])
-          const u = devs.find((d) => d.kind === 'videoinput' && ULTRA.test(d.label) && !FRONT.test(d.label))
-          if (!dead) setUltraId(u?.deviceId ?? null)
-          if (half && !u && caps.zoom && caps.zoom.min < 1) await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet] }).catch(() => {})
+          const zmin = caps.zoom && caps.zoom.min < 1 ? caps.zoom.min : 1
+          if (!useUltra) setZoomMin(zmin)
+          if (zmin < 1) {
+            // a mesma câmera faz 0.5x e 1x: só ajusta o zoom
+            await track.applyConstraints({ advanced: [{ zoom: half ? zmin : 1 } as MediaTrackConstraintSet] }).catch(() => {})
+            if (useMulti) saveMulti(multiId!)
+            return
+          }
+          if (useMulti) { saveMulti('no'); if (!dead) setMultiId(null); return } // essa não tem zoom 0.5: usa o jeito antigo
+          const devs = await navigator.mediaDevices.enumerateDevices().catch(() => [] as MediaDeviceInfo[])
+          if (dead) return
+          const back = (d: MediaDeviceInfo) => d.kind === 'videoinput' && !FRONT.test(d.label)
+          const m = devs.find((d) => back(d) && MULTI.test(d.label))
+          if (m && !useUltra && !triedMulti()) { setMultiId(m.deviceId); return } // tenta uma vez a câmera que troca no zoom
+          const u = devs.find((d) => back(d) && ULTRA.test(d.label) && !MULTI.test(d.label))
+          setUltraId(u?.deviceId ?? null)
         }
       } catch {
         if (dead) return
         if (useUltra) { setHalf(false); setUltraId(null); return } // a lente não abriu: volta pra 1x
+        if (useMulti) { saveMulti('no'); setMultiId(null); return }
         setFrozen(false)
         setState('error')
       }
@@ -155,7 +196,7 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
       stream.current?.getTracks().forEach((t) => t.stop())
       stream.current = null
     }
-  }, [open, facing, useUltra]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [open, facing, useUltra, useMulti && multiId]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // 0.5x pelo zoom (sem trocar de câmera)
   useEffect(() => {
