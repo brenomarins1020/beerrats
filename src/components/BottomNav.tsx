@@ -1,4 +1,5 @@
 import { AnimatePresence, animate, motion, useMotionValue } from 'framer-motion'
+import { askMotion } from './Camera'
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore, TABS, type Tab } from '../lib/store'
 import { buzz } from '../lib/haptics'
@@ -71,7 +72,7 @@ export function BottomNav() {
     // Avisa as telas (ex.: fecha a foto aberta no perfil)
     window.dispatchEvent(new CustomEvent('br:nav', { detail: next }))
     // Toque no botão Arena quando já está na Arena = postar foto
-    if (!d.moved && next === 'arena' && tab === 'arena') { if (postMenu) setPostMenu(false); else canPost().then((ok) => ok && setPostMenu(true)) }
+    if (!d.moved && next === 'arena' && tab === 'arena') { if (postMenu) setPostMenu(false); else { askMotion(); canPost().then((ok) => ok && setPostMenu(true)) } }
     else { setPostMenu(false); setTab(next) }
     animate(pillX, posOf(TABS.indexOf(next)), { duration: 0.14, ease: 'easeOut' })
   }

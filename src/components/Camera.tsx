@@ -8,16 +8,56 @@ type Facing = 'user' | 'environment'
 
 // Câmera do próprio app: a foto sai exatamente como aparece na tela
 // (a selfie não inverte depois de tirar, como acontece na câmera do iPhone).
-// Formatos da foto: normal (3:4 em pé), stories (9:16 em pé) e de lado (4:3 deitada)
-const FORMATS = [
-  { id: 'normal', label: '3:4', w: 3, h: 4 },
-  { id: 'stories', label: 'Stories', w: 9, h: 16 },
-  { id: 'lado', label: 'De lado', w: 4, h: 3 },
-] as const
-type FormatId = (typeof FORMATS)[number]['id']
 // Lente ultra-angular (0.5x) traseira, pelo nome que o celular dá pra câmera
 const ULTRA = /ultra|0[.,]5|grande.?angular|wide.?angle/i
 const FRONT = /front|frontal|user|facetime|selfie/i
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
+
+// Sensor de movimento: no iPhone precisa pedir permissão num toque (chamar isso no clique de postar)
+let motionAsked = false
+export function askMotion() {
+  if (motionAsked) return
+  motionAsked = true
+  const D = (window as unknown as { DeviceMotionEvent?: { requestPermission?: () => Promise<string> } }).DeviceMotionEvent
+  D?.requestPermission?.().catch(() => {})
+}
+
+// Pra que lado o celular está (pelo sensor, funciona mesmo com a rotação da tela bloqueada):
+// 0 = em pé, 90 = deitado com o topo pra esquerda, -90 = deitado com o topo pra direita
+type Tilt = 0 | 90 | -90
+function useTilt(on: boolean) {
+  const [tilt, setTilt] = useState<Tilt>(0)
+  useEffect(() => {
+    if (!on) return
+    const onMotion = (e: DeviceMotionEvent) => {
+      const g = e.accelerationIncludingGravity
+      if (!g || g.x == null || g.y == null) return
+      // Android: em pé y = +9,8; iPhone é o contrário
+      const x = isIOS ? -g.x : g.x, y = isIOS ? -g.y : g.y
+      if (Math.abs(x) < 3 && Math.abs(y) < 3) return // deitado na mesa: mantém
+      setTilt((t) => {
+        if (Math.abs(x) > Math.abs(y) + 2) return x > 0 ? 90 : -90
+        if (Math.abs(y) > Math.abs(x) + 2) return 0
+        return t
+      })
+    }
+    window.addEventListener('devicemotion', onMotion)
+    return () => window.removeEventListener('devicemotion', onMotion)
+  }, [on])
+  return tilt
+}
+// A tela do navegador girou junto (rotação desbloqueada)?
+function useLandscape() {
+  const q = () => window.innerWidth > window.innerHeight
+  const [land, setLand] = useState(q)
+  useEffect(() => {
+    const on = () => setLand(q())
+    window.addEventListener('resize', on)
+    window.addEventListener('orientationchange', on)
+    return () => { window.removeEventListener('resize', on); window.removeEventListener('orientationchange', on) }
+  }, [])
+  return land
+}
 
 export function Camera({ open, facing: initial, onClose, onCapture, onNative }: {
   open: boolean
@@ -31,13 +71,20 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
   const [facing, setFacing] = useState<Facing>(initial)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [snap, setSnap] = useState(0)
-  const [format, setFormat] = useState<FormatId>(() => (localStorage.getItem('br_cam_format') as FormatId) || 'normal')
   // 0.5x: ou é outra câmera (ultra-angular) ou o próprio zoom da câmera vai abaixo de 1
   const [half, setHalf] = useState(false)
   const [ultraId, setUltraId] = useState<string | null>(null)
   const [zoomMin, setZoomMin] = useState(1)
-  const fmt = FORMATS.find((f) => f.id === format) ?? FORMATS[0]
-  // tamanho da prévia: o maior retângulo do formato que cabe na tela
+  const back = facing === 'environment'
+  const canHalf = back && (!!ultraId || zoomMin < 1)
+
+  // Um formato só (3:4). Celular deitado = a mesma foto, deitada (4:3).
+  const land = useLandscape() // a tela girou: a câmera fica deitada de verdade
+  const tilt = useTilt(open && !land) // tela travada em pé: o sensor diz se o celular está deitado
+  const rot = land ? 0 : tilt // quanto girar os ícones e a foto
+  const fw = land ? 4 : 3, fh = land ? 3 : 4
+
+  // tamanho da prévia: o maior retângulo 3:4 (ou 4:3) que cabe
   const frame = useRef<HTMLDivElement>(null)
   const [box, setBox] = useState({ w: 0, h: 0 })
   useEffect(() => {
@@ -46,14 +93,11 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
     const ro = new ResizeObserver(([e]) => setBox({ w: e.contentRect.width, h: e.contentRect.height }))
     ro.observe(el)
     return () => ro.disconnect()
-  }, [open])
-  const vw0 = Math.min(box.w, (box.h * fmt.w) / fmt.h)
-  const vsize = box.w ? { width: vw0, height: (vw0 * fmt.h) / fmt.w } : { width: '100%', aspectRatio: `${fmt.w} / ${fmt.h}` }
-  const back = facing === 'environment'
-  const canHalf = back && (!!ultraId || zoomMin < 1)
+  }, [open, land])
+  const vw0 = Math.min(box.w, (box.h * fw) / fh)
+  const vsize = box.w ? { width: vw0, height: (vw0 * fh) / fw } : { width: '100%', aspectRatio: `${fw} / ${fh}` }
 
   useEffect(() => { if (open) { setFacing(initial); setHalf(false) } }, [open, initial])
-  useEffect(() => { localStorage.setItem('br_cam_format', format) }, [format])
 
   const useUltra = half && back && !!ultraId
   useEffect(() => {
@@ -81,7 +125,6 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
           const devs = await navigator.mediaDevices.enumerateDevices().catch(() => [])
           const u = devs.find((d) => d.kind === 'videoinput' && ULTRA.test(d.label) && !FRONT.test(d.label))
           if (!dead) setUltraId(u?.deviceId ?? null)
-          // sem lente separada: usa o zoom abaixo de 1
           if (half && !u && caps.zoom && caps.zoom.min < 1) await track.applyConstraints({ advanced: [{ zoom: caps.zoom.min } as MediaTrackConstraintSet] }).catch(() => {})
         }
       } catch {
@@ -110,17 +153,22 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
     if (!v || state !== 'ready' || !v.videoWidth) return
     buzz(12)
     setSnap((n) => n + 1)
-    // Recorta igual à moldura da tela (3:4, stories 9:16 ou de lado 4:3)
+    // Recorta igual à moldura da tela
     const vw = v.videoWidth, vh = v.videoHeight
-    let sw = vw, sh = (vw * fmt.h) / fmt.w
-    if (sh > vh) { sh = vh; sw = (vh * fmt.w) / fmt.h }
+    let sw = vw, sh = (vw * fh) / fw
+    if (sh > vh) { sh = vh; sw = (vh * fw) / fh }
     const sx = (vw - sw) / 2, sy = (vh - sh) / 2
     const scale = Math.min(1, 2048 / Math.max(sw, sh))
+    const w = Math.round(sw * scale), h = Math.round(sh * scale)
+    // celular deitado com a tela travada: gira a foto pra ela ficar deitada e em pé no mundo
+    const turn = rot !== 0
     const c = document.createElement('canvas')
-    c.width = Math.round(sw * scale); c.height = Math.round(sh * scale)
+    c.width = turn ? h : w; c.height = turn ? w : h
     const ctx = c.getContext('2d')!
-    if (facing === 'user') { ctx.translate(c.width, 0); ctx.scale(-1, 1) } // igual à prévia
-    ctx.drawImage(v, sx, sy, sw, sh, 0, 0, c.width, c.height)
+    ctx.translate(c.width / 2, c.height / 2)
+    if (turn) ctx.rotate(rot === 90 ? -Math.PI / 2 : Math.PI / 2)
+    if (facing === 'user') ctx.scale(-1, 1) // igual à prévia
+    ctx.drawImage(v, sx, sy, sw, sh, -w / 2, -h / 2, w, h)
     c.toBlob((b) => {
       if (!b) return
       onCapture(new File([b], 'foto.jpg', { type: 'image/jpeg' }))
@@ -128,18 +176,20 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
     }, 'image/jpeg', 0.92)
   }
 
-  const root = document.querySelector('.app') ?? document.body
+  const spin = { rotate: rot } // ícones giram junto com o celular
+  const spinT = { type: 'spring' as const, stiffness: 260, damping: 24 }
+  // tela inteira (fora da coluna do app), pra caber também com o celular deitado
+  const root = document.body
   return createPortal(
     <AnimatePresence>
       {open && (
-        <motion.div className="cam" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}>
+        <motion.div className={`cam ${land ? 'cam--land' : ''}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}>
           <div className="cam__frame" ref={frame}>
-            <video ref={video} playsInline muted autoPlay className={facing === 'user' ? 'is-mirror' : ''}
-              style={vsize} />
+            <video ref={video} playsInline muted autoPlay className={facing === 'user' ? 'is-mirror' : ''} style={vsize} />
             {canHalf && state === 'ready' && (
               <div className="cam__lens">
-                <button className={half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(true) }}>{half ? '0.5×' : '.5'}</button>
-                <button className={!half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(false) }}>{!half ? '1×' : '1'}</button>
+                <motion.button animate={spin} transition={spinT} className={half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(true) }}>{half ? '0.5×' : '.5'}</motion.button>
+                <motion.button animate={spin} transition={spinT} className={!half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(false) }}>{!half ? '1×' : '1'}</motion.button>
               </div>
             )}
             {state === 'error' && (
@@ -153,19 +203,12 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
               {snap > 0 && <motion.i key={snap} className="cam__snap" initial={{ opacity: 0.5 }} animate={{ opacity: 0 }} transition={{ duration: 0.35 }} />}
             </AnimatePresence>
           </div>
-          <div className="cam__formats">
-            {FORMATS.map((f) => (
-              <button key={f.id} className={format === f.id ? 'is-on' : ''} onClick={() => { buzz(6); setFormat(f.id) }}>
-                <i style={{ aspectRatio: `${f.w} / ${f.h}`, [f.w > f.h ? 'width' : 'height']: 14 }} />{f.label}
-              </button>
-            ))}
-          </div>
           <div className="cam__bar">
-            <button className="cam__side" onClick={onClose} aria-label="Fechar"><IconX size={24} /></button>
+            <motion.button animate={spin} transition={spinT} className="cam__side" onClick={onClose} aria-label="Fechar"><IconX size={24} /></motion.button>
             <motion.button className="cam__shutter" onClick={shoot} whileTap={{ scale: 0.88 }} disabled={state !== 'ready'} aria-label="Tirar foto" />
-            <button className="cam__side" onClick={() => { buzz(8); setHalf(false); setFacing((f) => (f === 'user' ? 'environment' : 'user')) }} aria-label="Virar câmera">
+            <motion.button animate={spin} transition={spinT} className="cam__side" onClick={() => { buzz(8); setHalf(false); setFacing((f) => (f === 'user' ? 'environment' : 'user')) }} aria-label="Virar câmera">
               <IconRefresh size={24} />
-            </button>
+            </motion.button>
           </div>
         </motion.div>
       )}

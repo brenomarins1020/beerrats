@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react'
+import { askMotion } from './Camera'
 import { AnimatePresence, motion } from 'framer-motion'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -56,7 +57,7 @@ export function PostTimer({ photo, compact }: { photo?: { id: string; at: string
 
   if (!st) return <div className="ptimer ptimer--ghost" />
   const open = st.can_post
-  const tap = () => { if (!open) return; buzz(8); canPost().then((ok) => ok && setPostMenu(true)) }
+  const tap = () => { if (!open) return; buzz(8); askMotion(); canPost().then((ok) => ok && setPostMenu(true)) }
 
   // Versão resumida (aparece no meio da tela quando acabam as fotos)
   if (compact) return (

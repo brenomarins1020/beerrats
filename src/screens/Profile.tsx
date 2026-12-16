@@ -1,4 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
+import { askMotion } from '../components/Camera'
 import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
@@ -159,7 +160,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             {!(mine && !asOverlay) && <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
             {mine && !asOverlay && <StreakSaveRow />}
             {mine && !asOverlay && (
-              <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
+              <motion.button className="profile__post" onClick={async () => { askMotion(); if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
                 <IconPlus size={28} />
               </motion.button>
             )}
