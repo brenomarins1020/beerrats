@@ -169,11 +169,11 @@ export function GroupsAnnounce() {
                 <div className="gcard__phone"><GroupsDemo /></div>
                 <h2>Chegaram os grupos! 👥</h2>
                 <p>Agora você pode postar só pra galera do seu grupo.</p>
-                <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Entrar em um grupo</motion.button>
+                <motion.button className="btn btn--green btn--block gcard__more" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMore(true) }}>Entrar ou criar um grupo</motion.button>
                 <button className="gp__skip" onClick={() => setOpen(false)}>Agora não</button>
               </div>
             ) : (
-              <GroupPicker start="join" onDone={() => setOpen(false)} onSkip={() => setOpen(false)} />
+              <GroupPicker onDone={() => setOpen(false)} onSkip={() => setOpen(false)} />
             )}
           </motion.div>
         </motion.div>
