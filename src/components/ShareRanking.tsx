@@ -242,12 +242,21 @@ export function useGroupsRankingImage(on: boolean, groups: GroupRank[] | null, m
 }
 
 // Botãozinho quadrado (canto de cima) com a prévia da foto e o ícone de compartilhar
+// A miniatura do botão é sempre a mesma (a primeira imagem feita), em qualquer aba do ranking
+let thumbUrl: string | null = null
 export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () => void }) {
+  const [, kick] = useState(0)
+  useEffect(() => {
+    if (!url || thumbUrl) return
+    // cópia própria: a imagem original é trocada/apagada quando o ranking muda
+    fetch(url).then((r) => r.blob()).then((b) => { if (!thumbUrl) { thumbUrl = URL.createObjectURL(b); kick((n) => n + 1) } }).catch(() => {})
+  }, [url])
+  const pic = thumbUrl ?? url
   return (
     <motion.button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar ranking"
-      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.9 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
-      <span className="rcard__pic">{url ? <img src={url} alt="" /> : <Spinner />}</span>
+      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, y: [0, 0, -6, 0, -2.5, 0] }} whileTap={{ scale: 0.9 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 26, y: { duration: 0.9, times: [0, 0.35, 0.55, 0.72, 0.86, 1], ease: 'easeOut', repeat: Infinity, repeatDelay: 2.6 } }}>
+      <span className="rcard__pic">{pic ? <img src={pic} alt="" /> : <Spinner />}</span>
       <span className="rcard__ic"><IconShare size={13} /></span>
     </motion.button>
   )
