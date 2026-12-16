@@ -1,6 +1,8 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
+import { onCommentsLive } from '../lib/live'
+import { PREVIEW_GRUPOS } from '../lib/preview'
 import { useStore } from '../lib/store'
 import type { PostComment } from '../lib/types'
 import { timeAgo } from '../lib/time'
@@ -23,6 +25,17 @@ export function PostComments({ postId, ownerId, autoFocus, onLeave, onChange }: 
       .then((c) => alive && setList(Array.isArray(c) ? c : []))
       .catch(() => alive && setList([]))
     return () => { alive = false }
+  }, [session, postId])
+
+  // Ao vivo (preview): comentário ou curtida nova nessa foto aparece sem recarregar.
+  // Se o aviso falhar, ainda confere sozinho a cada 10s.
+  useEffect(() => {
+    if (!session || !PREVIEW_GRUPOS) return
+    let t: ReturnType<typeof setTimeout> | undefined
+    const load = () => { clearTimeout(t); t = setTimeout(() => api.postComments(session.token, postId).then((c) => Array.isArray(c) && setList(c)).catch(() => {}), 200) }
+    const off = onCommentsLive((id) => id === postId && load())
+    const poll = setInterval(() => document.visibilityState === 'visible' && load(), 10000)
+    return () => { off(); clearInterval(poll); clearTimeout(t) }
   }, [session, postId])
 
   const send = async () => {

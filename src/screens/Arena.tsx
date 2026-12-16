@@ -1,6 +1,7 @@
 import { GroupPic } from '../components/Groups'
 import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { onCommentsLive } from '../lib/live'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { PREVIEW_ARENA, PREVIEW_GRUPOS } from '../lib/preview'
@@ -240,6 +241,16 @@ export function Arena() {
       .then((c) => setCmap((m) => ({ ...m, [topId]: Array.isArray(c) ? c : [] })))
       .catch(() => {})
   }, [topId, session]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Ao vivo (preview): comentários e curtidas das fotos já carregadas atualizam sozinhos
+  const cmapRef = useRef(cmap)
+  cmapRef.current = cmap
+  useEffect(() => {
+    if (!session) return
+    return onCommentsLive((id) => {
+      if (!cmapRef.current[id] || isDemo(id)) return
+      api.postComments(session.token, id).then((c) => Array.isArray(c) && setCmap((m) => ({ ...m, [id]: c }))).catch(() => {})
+    })
+  }, [session])
   // Os botões dão uns pulinhos toda vez que aparece uma foto nova
   const bounceL = useAnimationControls()
   const bounceR = useAnimationControls()

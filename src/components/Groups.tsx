@@ -6,6 +6,7 @@ import { MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, ope
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
 import { api } from '../lib/api'
+import { onCommentsLive } from '../lib/live'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
 import { GroupsDemo } from './GroupsDemo'
@@ -569,6 +570,7 @@ export function CommentNotifs() {
   const { session } = useStore()
   const token = session?.token
   const me = session?.user.username
+  const uid = session?.user.id
   useEffect(() => {
     if (!PREVIEW_GRUPOS || !token || !me) return
     const tick = () => api.commentsOnMe(token).then((l) => syncComments(me, Array.isArray(l) ? l : [])).catch(() => {})
@@ -576,7 +578,9 @@ export function CommentNotifs() {
     const id = setInterval(tick, 20000)
     const onVis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', onVis)
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
-  }, [token, me])
+    // comentaram numa foto minha: chega na hora no sininho
+    const off = onCommentsLive((_p, owner) => owner === uid && tick())
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); off() }
+  }, [token, me, uid])
   return null
 }
