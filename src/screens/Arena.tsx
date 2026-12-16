@@ -225,8 +225,11 @@ export function Arena() {
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
     setArenaCount((n) => n - 1)
     if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
-    if (inGroup) { gVoted.current++; setGq((q) => (q ?? []).slice(1)); return }
+    // a mesma foto pode estar no Geral e no grupo: avaliou num lugar, sai dos dois
+    const drop = (q: Post[] | null) => (q && q.some((x) => x.id === post.id) ? q.filter((x) => x.id !== post.id) : q)
+    if (inGroup) { gVoted.current++; setGq((q) => (q ?? []).slice(1)); setQueue(drop); return }
     setQueue((q) => (q ?? []).slice(1))
+    setGq(drop)
     if (queue.length <= 4) fetchMore()
   }
 
