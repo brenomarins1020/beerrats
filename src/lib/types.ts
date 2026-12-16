@@ -39,3 +39,6 @@ export type PostComment = Omit<Comment, 'author'> & {
 }
 
 export type StreakStatus = { streak: number; max_streak: number; lost: number; can_save: boolean; next_save_at: string | null }
+
+// Comentário que alguém deixou numa foto minha (notificação no sininho)
+export type CommentOnMe = Comment & { post_id: string; image_url: string }

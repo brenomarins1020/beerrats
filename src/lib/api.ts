@@ -1,6 +1,6 @@
 import { createClient } from '@supabase/supabase-js'
 import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
-import type { Comment, Post, PostComment, Session, StreakStatus, User } from './types'
+import type { Comment, CommentOnMe, Post, PostComment, Session, StreakStatus, User } from './types'
 
 export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
@@ -49,6 +49,7 @@ export const api = {
     rpc<Session>('br_sign_in', { p_username: username, p_password: password }),
   comment: (token: string, to: string, body: string) => rpc<void>('br_comment', { p_token: token, p_to_username: to, p_body: body }),
   myComments: (token: string) => rpc<Comment[]>('br_my_comments', { p_token: token }),
+  commentsOnMe: (token: string) => rpc<CommentOnMe[]>('br_comments_on_me', { p_token: token }),
   dismissComment: (token: string, id: string) => rpc<void>('br_dismiss_comment', { p_token: token, p_id: id }),
   signOut: (token: string) => rpc<void>('br_sign_out', { p_token: token }),
   me: (token: string) => rpc<User>('br_me', { p_token: token }),

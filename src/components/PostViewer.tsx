@@ -1,5 +1,5 @@
 import { motion } from 'framer-motion'
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Avatar } from './Avatar'
 import { PostComments } from './PostComments'
 import { api } from '../lib/api'
@@ -8,7 +8,14 @@ import type { Post } from '../lib/types'
 import { timeAgo } from '../lib/time'
 import { IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
 
-export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: () => void; onDeleted?: () => void }) {
+export function PostViewer({ post, onClose, onDeleted, focusComments }: { post: Post; onClose: () => void; onDeleted?: () => void; focusComments?: boolean }) {
+  const inner = useRef<HTMLDivElement>(null)
+  // Vindo de uma notificação de comentário: desce sozinho até os comentários
+  useEffect(() => {
+    if (!focusComments) return
+    const t = setTimeout(() => inner.current?.querySelector('.pcomments__title')?.scrollIntoView({ behavior: 'smooth', block: 'start' }), 650)
+    return () => clearTimeout(t)
+  }, [focusComments, post.id])
   const { session, toast, bump, ask, openProfile } = useStore()
   const mine = session?.user.id === post.author.id
   type Voter = { username: string; avatar_url: string | null; ponto: boolean }
@@ -35,7 +42,7 @@ export function PostViewer({ post, onClose, onDeleted }: { post: Post; onClose: 
 
   return (
     <motion.div className="viewer" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }} onClick={onClose}>
-      <motion.div className="viewer__inner viewer__inner--mine" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
+      <motion.div ref={inner} className="viewer__inner viewer__inner--mine" initial={{ scale: 0.85, y: 30 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.9, y: 20 }} transition={{ type: 'spring', stiffness: 300, damping: 28 }} onClick={(e) => e.stopPropagation()}>
         <img src={post.image_url} alt="" />
         <div className="viewer__meta">
           <div className="post__stats">

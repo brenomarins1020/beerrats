@@ -1,10 +1,11 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openMyPost, syncComments, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
+import { api } from '../lib/api'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
 import { GroupsDemo } from './GroupsDemo'
@@ -366,8 +367,21 @@ const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); ret
 
 function NotifItem({ n }: { n: Notif }) {
   const pending = usePendingGroup()
-  const { ask } = useStore()
-  const g = n.group
+  const { ask, setTab } = useStore()
+  if (n.kind === 'comment' && n.comment) {
+    const c = n.comment
+    return (
+      <button className="nitem nitem--tap" onClick={() => { buzz(8); window.dispatchEvent(new Event('br:notif-close')); setTab('profile'); openMyPost(c.post_id) }}>
+        <Avatar url={c.avatar_url} name={n.user ?? ''} size={38} />
+        <div className="nitem__body">
+          <p><b>@{n.user}</b> comentou na sua foto: <span className="nitem__quote">“{c.body}”</span></p>
+          <small>{ago(n.at)}</small>
+        </div>
+        <img className="nitem__thumb" src={c.image_url} alt="" />
+      </button>
+    )
+  }
+  const g = n.group!
   if (n.kind === 'request') return (
     <div className="nitem">
       <Avatar url={null} name={n.user ?? ''} size={38} />
@@ -418,6 +432,11 @@ export function NotifBell({ active }: { active: boolean }) {
   const unread = list.some((n) => !n.read)
   const flying = useFlying()
   useEffect(() => { if (!active) setOpen(false) }, [active])
+  useEffect(() => {
+    const close = () => setOpen(false)
+    window.addEventListener('br:notif-close', close)
+    return () => window.removeEventListener('br:notif-close', close)
+  }, [])
   if (!PREVIEW_GRUPOS) return null
   // abrindo o sino, os avisinhos do canto somem (já estão aqui na lista)
   const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead(); window.dispatchEvent(new Event('br:notif-pops-clear')) }
@@ -543,4 +562,21 @@ export function PostWhere({ value, onChange }: { value: 'geral' | 'grupo'; onCha
       </div>
     </div>
   )
+}
+
+// Busca os comentários nas minhas fotos (a cada 20s e quando o app volta pra frente) e joga no sininho
+export function CommentNotifs() {
+  const { session } = useStore()
+  const token = session?.token
+  const me = session?.user.username
+  useEffect(() => {
+    if (!PREVIEW_GRUPOS || !token || !me) return
+    const tick = () => api.commentsOnMe(token).then((l) => syncComments(me, Array.isArray(l) ? l : [])).catch(() => {})
+    tick()
+    const id = setInterval(tick, 20000)
+    const onVis = () => document.visibilityState === 'visible' && tick()
+    document.addEventListener('visibilitychange', onVis)
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis) }
+  }, [token, me])
+  return null
 }

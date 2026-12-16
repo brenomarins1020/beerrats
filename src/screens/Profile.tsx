@@ -90,6 +90,19 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
 
   const u = data?.user
 
+  // Notificação de comentário: abre a foto e desce até os comentários
+  const [focus, setFocus] = useState(false)
+  useEffect(() => {
+    if (!mine || asOverlay) return
+    const on = (e: Event) => {
+      const id = (e as CustomEvent).detail as string
+      const p = data?.posts.find((x) => x.id === id)
+      if (p) { setFocus(true); setOpen(p) } else toast('Essa foto não existe mais', 'info')
+    }
+    window.addEventListener('br:open-my-post', on)
+    return () => window.removeEventListener('br:open-my-post', on)
+  }, [mine, asOverlay, data, toast])
+
   // Tocar no menu de baixo fecha a foto aberta
   useEffect(() => {
     const close = () => setOpen(null)
@@ -176,7 +189,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
           ) : (
             <div className="grid">
               {data.posts.map((p) => (
-                <button key={p.id} className="grid__item" onClick={() => setOpen(p)}>
+                <button key={p.id} className="grid__item" onClick={() => { setFocus(false); setOpen(p) }}>
                   <img src={p.image_url} alt="" loading="lazy" />
                   {p.quentes > 0 && <span className="grid__badge">👍 {p.quentes}</span>}
                 </button>
@@ -186,7 +199,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
         </>
       )}
 
-      <AnimatePresence>{open && <PostViewer post={open} onClose={() => setOpen(null)} />}</AnimatePresence>
+      <AnimatePresence>{open && <PostViewer key={open.id} post={open} focusComments={focus} onClose={() => { setOpen(null); setFocus(false) }} />}</AnimatePresence>
       <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
       <AnimatePresence>
         {collegeOpen && (

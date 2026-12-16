@@ -1086,3 +1086,8 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .cropper--top { position: absolute; z-index: 600; }
 .cropper__mask--sq { border-radius: 28%; }
 .gcard .gp__hero.gp__hero--done { display: block; }
+/* Notificação de comentário */
+.nitem--tap { width: 100%; text-align: left; align-items: center; background: none; border-left: 0; border-right: 0; border-top: 0; color: inherit; }
+.nitem--tap:active { background: rgba(255, 255, 255, 0.04); }
+.nitem__quote { color: var(--muted); }
+.nitem__thumb { width: 42px; height: 42px; flex: none; border-radius: 10px; object-fit: cover; }

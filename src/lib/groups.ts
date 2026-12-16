@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { PREVIEW_GRUPOS } from './preview'
+import type { CommentOnMe } from './types'
 
 // Grupos — por enquanto só na preview: tudo fica salvo só neste aparelho (nada vai pro servidor).
 // Entrar num grupo = pedir pra entrar; o criador do grupo precisa aceitar.
@@ -47,17 +48,43 @@ export const openGroups = () => window.dispatchEvent(new Event('br:groups-open')
 // ===== Notificações (sininho no perfil) — na preview tudo é simulado neste aparelho =====
 export type Notif = {
   id: string; at: number; read: boolean
-  kind: 'sent' | 'accepted' | 'request'
-  group: Group; user?: string // quem pediu (request) ou o dono (accepted)
+  kind: 'sent' | 'accepted' | 'request' | 'comment'
+  group?: Group; user?: string // quem pediu (request) ou o dono (accepted)
   answer?: 'aceito' | 'recusado' // request respondido
   entered?: boolean // accepted: já entrou no grupo
   withdrawn?: boolean // sent: você retirou o pedido
+  comment?: { body: string; post_id: string; image_url: string; avatar_url: string | null } // comment: alguém comentou na sua foto
 }
 let notifs: Notif[] = []
 const emitN = () => window.dispatchEvent(new Event('br:notifs'))
 const addNotif = (n: Omit<Notif, 'id' | 'at' | 'read'>) => { notifs = [{ ...n, id: 'n' + Date.now() + Math.random(), at: Date.now(), read: false }, ...notifs]; emitN() }
 export const notifPop = (text: string, icon = '🔔') => window.dispatchEvent(new CustomEvent('br:notif-pop', { detail: { text, icon, id: Date.now() } }))
-export function markNotifsRead() { if (notifs.some((n) => !n.read)) { notifs = notifs.map((n) => ({ ...n, read: true })); emitN() } }
+export function markNotifsRead() {
+  if (seenKey) localStorage.setItem(seenKey, String(Date.now()))
+  if (notifs.some((n) => !n.read)) { notifs = notifs.map((n) => ({ ...n, read: true })); emitN() }
+}
+
+// Comentários nas minhas fotos (vêm do servidor). Lidos = mais antigos que a última vez que abriu o sino.
+let seenKey = ''
+let synced = false
+export function syncComments(me: string, list: CommentOnMe[]) {
+  seenKey = 'br_cn_seen_' + me
+  const seen = Number(localStorage.getItem(seenKey) ?? 0)
+  const have = new Set(notifs.map((n) => n.id))
+  const fresh = list.filter((c) => !have.has('c' + c.id))
+  if (!fresh.length) { synced = true; return }
+  const add: Notif[] = fresh.map((c) => {
+    const at = new Date(c.created_at).getTime()
+    return { id: 'c' + c.id, at, read: at <= seen, kind: 'comment', user: c.author.username,
+      comment: { body: c.body, post_id: c.post_id, image_url: c.image_url, avatar_url: c.author.avatar_url } }
+  })
+  notifs = [...add, ...notifs].sort((a, b) => b.at - a.at)
+  emitN()
+  // na primeira carga só acende a bolinha; depois, comentário novo também mostra o avisinho no canto
+  if (synced) add.filter((n) => !n.read).slice(0, 2).forEach((n) => notifPop(`@${n.user} comentou na sua foto: “${n.comment!.body}”`, '💬'))
+  synced = true
+}
+export const openMyPost = (postId: string) => window.dispatchEvent(new CustomEvent('br:open-my-post', { detail: postId }))
 export function useNotifs() {
   const [n, setN] = useState(notifs)
   useEffect(() => {
