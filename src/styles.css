@@ -687,9 +687,10 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .rshare__hint { margin: 4px 0 2px; font-size: 13px; font-weight: 600; color: var(--muted); }
 
 .ranking__head { position: relative; }
-.rcard { position: absolute; top: calc(12px + var(--safe-t)); right: 16px; z-index: 5; width: 74px; padding: 3px; border-radius: 14px; background: var(--quente); box-shadow: 0 8px 20px rgba(47, 196, 126, 0.35); display: flex; flex-direction: column; gap: 3px; }
-.rcard__pic { display: grid; place-items: center; width: 100%; aspect-ratio: 9 / 16; border-radius: 11px; overflow: hidden; background: var(--bg-2); }
-.rcard__pic img { width: 100%; height: 100%; object-fit: cover; }
+.rcard { position: absolute; top: calc(8px + var(--safe-t)); right: 12px; z-index: 5; width: 46px; height: 46px; padding: 2px; border-radius: 13px; background: var(--quente); box-shadow: 0 6px 16px rgba(47, 196, 126, 0.35); }
+.rcard__pic { display: grid; place-items: center; width: 100%; height: 100%; border-radius: 11px; overflow: hidden; background: var(--bg-2); }
+.rcard__pic img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
+.rcard__ic { position: absolute; right: -5px; bottom: -5px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; background: var(--quente); color: #fff; border: 2px solid var(--bg); }
 .rcard__pic .beerloader, .rcard__pic > * { max-width: 100%; }
 .rcard__label { font-size: 9.5px; line-height: 1.15; font-weight: 800; color: #fff; text-align: center; padding: 1px 0 2px; }
 .announce__extra { display: flex; align-items: center; gap: 12px; margin: 0 0 14px; padding: 10px 12px; border-radius: 16px; text-align: left; background: rgba(47, 196, 126, 0.1); border: 1px solid rgba(47, 196, 126, 0.35); }
@@ -1118,6 +1119,6 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ranking .ranking__groups { margin: 8px 0 0; gap: 2px; max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .ranking__groups::-webkit-scrollbar { display: none; }
 .ranking__groups button { flex: none; padding: 0 10px; font-size: 12.5px; height: 28px; max-width: 140px; }
-.ranking .scope { max-width: calc(100% - 88px); overflow-x: auto; scrollbar-width: none; }
+.ranking .scope { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .ranking .scope::-webkit-scrollbar { display: none; }
 .ranking .scope button { flex: none; }

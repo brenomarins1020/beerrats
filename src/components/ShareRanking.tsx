@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
-import type { User } from '../lib/types'
+import type { GroupRank, User } from '../lib/types'
 import { fmtPts } from '../lib/points'
 import { buzz } from '../lib/haptics'
 import { Spinner } from './BeerLoader'
+import { IconShare } from './Icons'
 import { PREVIEW_FOGO } from '../lib/preview'
 
 // Foto pronta (formato story 9:16) com o ranking e os números do app, pra mandar pros amigos
@@ -64,13 +65,8 @@ function fit(ctx: CanvasRenderingContext2D, t: string, max: number) {
   return t + '…'
 }
 
-export async function drawRanking(all: User[], shown: User[], college: string | null, meId?: string, theme: Theme = THEMES[0]) {
-  await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
-  const top = shown.slice(0, 5)
-  const me = meId ? all.find((u) => u.id === meId) : undefined
-  const [rat, myAv, ...avs] = await Promise.all([loadImg('/rat-square.jpg'), me?.avatar_url ? loadImg(me.avatar_url) : Promise.resolve(null),
-    ...top.map((u) => (u.avatar_url ? loadImg(u.avatar_url) : Promise.resolve(null)))])
-
+// Fundo, ratinho, "BEER RATS" e a data (igual nas duas fotos)
+function paintBase(theme: Theme, rat: HTMLImageElement | null) {
   const c = document.createElement('canvas'); c.width = W; c.height = H
   const ctx = c.getContext('2d')!
   AMBER = theme.accent; RGB = theme.rgb
@@ -85,6 +81,18 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
   ctx.fillStyle = AMBER; ctx.font = `800 80px ${DISPLAY}`; ctx.fillText('BEER RATS', W / 2, 300)
   ctx.fillStyle = MUTED; ctx.font = '600 30px Inter'
   ctx.fillText(new Date().toLocaleDateString('pt-BR', { day: 'numeric', month: 'long', timeZone: 'America/Sao_Paulo' }), W / 2, 350)
+
+  return { c, ctx }
+}
+
+export async function drawRanking(all: User[], shown: User[], college: string | null, meId?: string, theme: Theme = THEMES[0]) {
+  await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
+  const top = shown.slice(0, 5)
+  const me = meId ? all.find((u) => u.id === meId) : undefined
+  const [rat, myAv, ...avs] = await Promise.all([loadImg('/rat-square.jpg'), me?.avatar_url ? loadImg(me.avatar_url) : Promise.resolve(null),
+    ...top.map((u) => (u.avatar_url ? loadImg(u.avatar_url) : Promise.resolve(null)))])
+
+  const { c, ctx } = paintBase(theme, rat)
 
   const label = (t: string, y: number) => { ctx.textAlign = 'left'; ctx.fillStyle = MUTED; ctx.font = '800 28px Inter'; ctx.fillText(t.toUpperCase(), 76, y) }
   // Uma linha do ranking (posição, foto, nome, faculdade, pontos e joinhas)
@@ -142,22 +150,81 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
     })
   }
 
+  return finish(c, ctx)
+}
+
+function finish(c: HTMLCanvasElement, ctx: CanvasRenderingContext2D) {
   ctx.textAlign = 'center'; ctx.fillStyle = AMBER; ctx.font = `700 36px ${DISPLAY}`
   ctx.fillText('Bora pro bar → beerrats.vercel.app', W / 2, H - 56)
-
   return new Promise<Blob>((res, rej) => c.toBlob((b) => (b ? res(b) : rej(new Error('blob'))), 'image/jpeg', 0.92))
+}
+
+
+// Foto quadrada do grupo (ou 🍺 se não tiver foto)
+function square(ctx: CanvasRenderingContext2D, img: HTMLImageElement | null, x: number, y: number, s: number, ring: string) {
+  ctx.save(); rrect(ctx, x, y, s, s, s * 0.28); ctx.clip()
+  if (img) cover(ctx, img, x, y, s)
+  else {
+    ctx.fillStyle = 'rgba(255,255,255,0.08)'; ctx.fillRect(x, y, s, s)
+    ctx.font = `${s * 0.5}px sans-serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText('🍺', x + s / 2, y + s / 2 + 3)
+    ctx.textBaseline = 'alphabetic'
+  }
+  ctx.restore()
+  rrect(ctx, x, y, s, s, s * 0.28); ctx.lineWidth = 5; ctx.strokeStyle = ring; ctx.stroke()
+}
+
+// Foto do ranking dos grupos: meus grupos em destaque + top 5 grupos
+export async function drawGroupsRanking(groups: GroupRank[], myIds: string[], theme: Theme = THEMES[0]) {
+  await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
+  const top = groups.slice(0, 5)
+  const mine = groups.map((g, i) => ({ g, pos: i + 1 })).filter((x) => myIds.includes(x.g.id)).slice(0, 3)
+  const need = [...new Set([...top, ...mine.map((m) => m.g)])]
+  const [rat, ...imgs] = await Promise.all([loadImg('/rat-square.jpg'), ...need.map((g) => (g.photo_url ? loadImg(g.photo_url) : Promise.resolve(null)))])
+  const imgOf = (g: GroupRank) => imgs[need.indexOf(g)] ?? null
+
+  const { c, ctx } = paintBase(theme, rat)
+  const label = (t: string, y: number) => { ctx.textAlign = 'left'; ctx.fillStyle = MUTED; ctx.font = '800 28px Inter'; ctx.fillText(t.toUpperCase(), 76, y) }
+  const row = (g: GroupRank, pos: number, y: number, h: number, hi: boolean, big = false) => {
+    const x = 70, w = W - 140, cy = y + h / 2
+    rrect(ctx, x, y, w, h, 32)
+    ctx.fillStyle = hi ? `rgba(${RGB},0.16)` : 'rgba(255,255,255,0.05)'; ctx.fill()
+    ctx.lineWidth = 3; ctx.strokeStyle = hi ? `rgba(${RGB},0.75)` : 'rgba(255,255,255,0.08)'; ctx.stroke()
+    ctx.textAlign = 'center'; ctx.fillStyle = pos <= 3 ? AMBER : MUTED; ctx.font = `800 ${big ? 54 : 42}px ${DISPLAY}`
+    ctx.fillText(pos === 1 ? '👑' : `${pos}º`, x + 64, cy + 16)
+    const s = big ? 110 : 84
+    square(ctx, imgOf(g), x + 122, cy - s / 2, s, hi ? AMBER : 'rgba(255,255,255,0.25)')
+    const tx = x + 122 + s + 26
+    ctx.textAlign = 'right'; ctx.fillStyle = AMBER; ctx.font = `800 ${big ? 54 : 44}px ${DISPLAY}`
+    const pts = fmtPts(g.points); ctx.fillText(pts, x + w - 76, cy + 2)
+    const pw = ctx.measureText(pts).width
+    ctx.fillStyle = MUTED; ctx.font = '600 26px Inter'; ctx.fillText('pts', x + w - 32, cy + 2)
+    ctx.fillText(`📸 ${g.posts}`, x + w - 32, cy + 42)
+    ctx.textAlign = 'left'; ctx.fillStyle = TEXT; ctx.font = `700 ${big ? 46 : 38}px ${DISPLAY}`
+    const room = x + w - 76 - pw - 30 - tx
+    ctx.fillText(fit(ctx, g.name, room), tx, cy - 4)
+    ctx.fillStyle = MUTED; ctx.font = '600 27px Inter'; ctx.fillText(fit(ctx, `${g.members} ${g.members === 1 ? 'membro' : 'membros'}`, room), tx, cy + 34)
+  }
+
+  let y = 430
+  if (mine.length) {
+    label(mine.length > 1 ? 'Meus grupos' : 'Meu grupo', y); y += 22
+    mine.forEach((m, i) => { const h = mine.length === 1 ? 160 : 120; row(m.g, m.pos, y, h, true, mine.length === 1); y += h + (i < mine.length - 1 ? 14 : 0) })
+    y += 62
+  }
+  label('Ranking dos grupos', y); y += 22
+  top.forEach((g, i) => { row(g, i + 1, y, 108, myIds.includes(g.id)); y += 108 + 14 })
+  return finish(c, ctx)
 }
 
 const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 // Gera a foto sempre que o ranking muda (pra já mostrar a prévia no botão)
-export function useRankingImage(on: boolean, all: User[] | null, shown: User[], college: string | null, meId?: string) {
+export function useShareImage(key: string, draw: () => Promise<Blob>) {
   const [img, setImg] = useState<{ blob: Blob; url: string } | null>(null)
-  const key = on && all ? JSON.stringify([college, meId, shown.slice(0, 5).map((u) => [u.id, u.points, u.quentes, u.avatar_url]), all.find((u) => u.id === meId)]) : ''
   useEffect(() => {
-    if (!key || !all) return
+    if (!key) return
     let dead = false
-    const t = setTimeout(() => drawRanking(all, shown, college, meId).then((blob) => {
+    const t = setTimeout(() => draw().then((blob) => {
       if (dead) return
       setImg((old) => { if (old) URL.revokeObjectURL(old.url); return { blob, url: URL.createObjectURL(blob) } })
     }).catch(() => {}), 300)
@@ -165,15 +232,23 @@ export function useRankingImage(on: boolean, all: User[] | null, shown: User[], 
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return img
 }
+export function useRankingImage(on: boolean, all: User[] | null, shown: User[], college: string | null, meId?: string) {
+  const key = on && all ? JSON.stringify([college, meId, shown.slice(0, 5).map((u) => [u.id, u.points, u.quentes, u.avatar_url]), all.find((u) => u.id === meId)]) : ''
+  return useShareImage(key, () => drawRanking(all ?? [], shown, college, meId))
+}
+export function useGroupsRankingImage(on: boolean, groups: GroupRank[] | null, myIds: string[]) {
+  const key = on && groups ? JSON.stringify([myIds, groups.map((g) => [g.id, g.points, g.members, g.posts, g.photo_url, g.name])]) : ''
+  return useShareImage(key, () => drawGroupsRanking(groups ?? [], myIds))
+}
 
-// Botãozinho 9:16 verde (canto de cima) com a prévia da foto, pulando de leve
+// Botãozinho quadrado (canto de cima) com a prévia da foto e o ícone de compartilhar
 export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () => void }) {
   return (
-    <motion.button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar meu ranking"
-      animate={{ y: [0, -6, 0, -3, 0] }} transition={{ duration: 1.1, repeat: Infinity, repeatDelay: 1.4, ease: 'easeOut' }}
-      whileTap={{ scale: 0.92 }}>
+    <motion.button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar ranking"
+      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.9 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
       <span className="rcard__pic">{url ? <img src={url} alt="" /> : <Spinner />}</span>
-      <span className="rcard__label">Compartilhar<br />meu ranking</span>
+      <span className="rcard__ic"><IconShare size={13} /></span>
     </motion.button>
   )
 }

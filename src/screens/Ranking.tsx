@@ -13,7 +13,7 @@ import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 import { Fire } from '../components/Streak'
 import { openGroups, useMyGroups } from '../lib/groups'
-import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
+import { ShareRanking, ShareRankingCard, drawGroupsRanking, drawRanking, useGroupsRankingImage, useRankingImage } from '../components/ShareRanking'
 
 type Scope = 'geral' | 'grupos' | 'grupo'
 // Uma linha do ranking: pessoa ou grupo
@@ -76,7 +76,11 @@ export function Ranking() {
   const people = scope === 'grupo' ? mine ?? [] : users ?? []
   const place = scope === 'grupo' && group ? group.name : null
 
-  const rimg = useRankingImage(tab === 'ranking' && scope !== 'grupos', users, people, place, me)
+  const myIds = groups.map((g) => g.id)
+  const pimg = useRankingImage(tab === 'ranking' && scope !== 'grupos', users, people, place, me)
+  const gimg = useGroupsRankingImage(tab === 'ranking' && scope === 'grupos', ranked, myIds)
+  const rimg = scope === 'grupos' ? gimg : pimg
+  const canShare = scope === 'grupos' ? (ranked?.length ?? 0) > 0 : people.length > 0
 
   const podium = (rows ?? []).slice(0, 3)
   const rest = (rows ?? []).slice(3)
@@ -84,7 +88,7 @@ export function Ranking() {
   return (
     <div className="screen screen--scroll ranking">
       <header className="ranking__head">
-        {scope !== 'grupos' && people.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
+        {canShare && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
         <div className="ranking__title">
           <h1>Ranking</h1>
         </div>
@@ -111,7 +115,7 @@ export function Ranking() {
 
       {createPortal(
         <AnimatePresence>
-          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], people, place, me, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => (scope === 'grupos' ? drawGroupsRanking(ranked ?? [], myIds, t) : drawRanking(users ?? [], people, place, me, t))} username={session?.user.username} onClose={() => setSharing(false)} />}
         </AnimatePresence>,
         document.querySelector('.app') ?? document.body,
       )}
