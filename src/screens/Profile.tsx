@@ -17,14 +17,13 @@ import { SLOTS } from '../components/PostTimer'
 import { Fire, StreakSaveRow } from '../components/Streak'
 import { NotifBell } from '../components/Groups'
 import { PREVIEW_GRUPOS } from '../lib/preview'
-import { buzz } from '../lib/haptics'
 import { openGroups, useMyGroup, usePendingGroup } from '../lib/groups'
 import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
   const group = useMyGroup()
   const pendingGroup = usePendingGroup()
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setTab, setPostFile, ask, canPost, bump } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost, bump } = useStore()
   const [postSheet, setPostSheet] = useState(false)
   const [collegeOpen, setCollegeOpen] = useState(false)
   const [collegeDraft, setCollegeDraft] = useState('')
@@ -145,18 +144,14 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <h2>@{u.username} <Fire n={u.streak} /></h2>
             {PREVIEW_GRUPOS ? (mine && !asOverlay && (
               <button className="profile__group" onClick={openGroups}>
-                {group ? <>{group.emoji} {group.name} <small>Trocar</small></> : pendingGroup ? (pendingGroup.accepted ? <>✅ {pendingGroup.name} <small>Aceito! Vê no sino</small></> : <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></>) : <>👥 Entrar num grupo</>}
+                {group ? <>{group.emoji} {group.name}</> : pendingGroup ? (pendingGroup.accepted ? <>✅ {pendingGroup.name} <small>Aceito! Vê no sino</small></> : <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></>) : <>👥 Entrar num grupo</>}
               </button>
             )) : mine && !asOverlay ? (
               <button className="profile__college profile__college--edit" onClick={() => { setCollegeDraft(u.college ?? ''); setCollegeOpen(true) }}>
                 🎓 {u.college || 'Adicionar faculdade'} <IconPencil size={13} />
               </button>
             ) : u.college && <p className="profile__college">🎓 {u.college}</p>}
-            {PREVIEW_GRUPOS && mine && !asOverlay ? (
-              <button className="profile__rank" onClick={() => { buzz(8); setTab('ranking'); window.dispatchEvent(new CustomEvent('br:ranking-scope', { detail: group ? 'grupo' : 'geral' })) }}>
-                {group ? <>🏆 Ranking do {group.emoji} {group.name}</> : <>🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</>}
-              </button>
-            ) : <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
+            {PREVIEW_GRUPOS && mine && !asOverlay ? null : <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
             {mine && !asOverlay && <StreakSaveRow />}
             {mine && !asOverlay && (
               <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">

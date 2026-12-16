@@ -119,10 +119,11 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
 // Tela cheia com o seletor (aberta pelo perfil, pela Arena, pelo postar...)
 export function GroupsSheet() {
   const [open, setOpen] = useState(false)
+  const [change, setChange] = useState(false)
   const g = useMyGroup()
   const pending = usePendingGroup()
   useEffect(() => {
-    const on = () => setOpen(true)
+    const on = () => { setChange(false); setOpen(true) }
     window.addEventListener('br:groups-open', on)
     return () => window.removeEventListener('br:groups-open', on)
   }, [])
@@ -141,6 +142,8 @@ export function GroupsSheet() {
                 : <>Você pediu pra entrar no {pending.emoji} <b>{pending.name}</b>. O <b>@{pending.owner}</b> precisa aceitar — a resposta chega no sininho 🔔.</>}</p>
               <button className="gp__skip" onClick={() => { cancelRequest(); buzz(8) }}>Cancelar pedido</button>
             </div>
+          ) : g && !change ? (
+            <GroupInfo group={g} onChange={() => setChange(true)} />
           ) : (
             <GroupPicker key={g?.id ?? 'none'} onDone={() => setOpen(false)} />
           )}
@@ -183,21 +186,77 @@ export function GroupsAnnounce() {
 const NAMES = ['xoxinha', 'leaozinho', 'bebum', 'pinguço', 'ceva_gelada', 'zé_ceva', 'rata_de_bar', 'ratao', 'chopinho', 'mestre_cervejeiro',
   'gelada_10', 'bar_do_ze', 'cachaceiro', 'lupulo', 'saideira', 'brahmeiro', 'happy_hour', 'pe_de_cana', 'bebe_agua', 'copo_cheio']
 function members(g: Group, me: string) {
+  if (g.mine) {
+    const others = NAMES.filter((u) => u !== me).slice(0, Math.max(0, g.members - 1)).map((u) => ({ u, role: '' }))
+    return [...others, { u: me, role: 'você · criou o grupo' }].map((x, i) => ({ ...x, pts: Math.max(1, Math.round(48 - i * 3.1 + (i % 3) * 2)) }))
+  }
   const others = NAMES.filter((u) => u !== g.owner && u !== me)
   const list = [{ u: g.owner, role: 'criou o grupo' }, ...others.slice(0, Math.max(0, g.members - 2)).map((u) => ({ u, role: '' })), { u: me, role: 'você' }]
   return list.map((x, i) => ({ ...x, pts: Math.max(1, Math.round(48 - i * 3.1 + (i % 3) * 2)) }))
 }
 
-// "Pedido aceito! Você tá no grupo" → Bora beber → lista com quem tá no grupo
-export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () => void }) {
+// Lista de quem tá no grupo: primeiro 7 (você sempre aparece); o "+N" abre o resto
+function MemberList({ group: g }: { group: Group }) {
   const { session } = useStore()
-  const [list, setList] = useState(false)
   const [all, setAll] = useState(false)
   const me = session?.user.username ?? 'voce'
   const mem = members(g, me)
-  // primeiro mostra 7 (você sempre aparece); o "+N" abre o resto
-  const first = [...mem.slice(0, 6), mem[mem.length - 1]]
-  const rest = mem.slice(6, mem.length - 1)
+  const first = mem.length > 7 ? [...mem.slice(0, 6), mem[mem.length - 1]] : mem
+  const rest = mem.length > 7 ? mem.slice(6, mem.length - 1) : []
+  return (
+    <ol className="gmem__list">
+      {(all ? [...first.slice(0, 6), ...rest, first[6]] : first).map((m, i) => (
+        <motion.li key={m.u} className={`gmem__row ${m.role.startsWith('você') ? 'is-me' : ''}`}
+          initial={{ opacity: 0, x: -24, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }}
+          transition={{ delay: all ? (i < 6 ? 0 : (i - 6) * 0.05) : 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
+          <Avatar url={m.role.startsWith('você') ? session?.user.avatar_url ?? null : null} name={m.u} size={38} ring={m.role.startsWith('você')} />
+          <span className="gmem__who"><b>@{m.u}</b>{m.role && <small>{m.role.includes('criou') ? '👑 ' : ''}{m.role}</small>}</span>
+          <span className="gmem__pts">{m.pts} <small>pts</small></span>
+        </motion.li>
+      ))}
+      {rest.length > 0 && !all && (
+        <motion.li key="more" className="gmem__more" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
+          <motion.button whileTap={{ scale: 0.94 }} onClick={() => { buzz(8); setAll(true) }}>+ {rest.length} no grupo · ver todos</motion.button>
+        </motion.li>
+      )}
+    </ol>
+  )
+}
+
+// Tela do meu grupo (tocando no nome do grupo no perfil): membros + link pra compartilhar
+function GroupInfo({ group: g, onChange }: { group: Group; onChange: () => void }) {
+  const { toast } = useStore()
+  const link = `https://beerrats.vercel.app/?g=${g.code}`
+  const msg = `Entra no grupo ${g.emoji} ${g.name} no Beer Rats! 🍺 ${link}`
+  const share = async () => {
+    buzz(8)
+    if (navigator.share) { try { await navigator.share({ text: msg }); return } catch { return } }
+    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener')
+  }
+  const copy = async () => {
+    buzz(8)
+    try { await navigator.clipboard.writeText(link); toast('Link copiado 🔗', 'quente') } catch { toast('Não deu pra copiar', 'gelada') }
+  }
+  return (
+    <div className="gjoin__in gmem ginfo">
+      <div className="gmem__head">
+        <span className="gmem__emoji">{g.emoji}</span>
+        <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
+      </div>
+      <MemberList group={g} />
+      <motion.div className="ginfo__share" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}>
+        <p className="ginfo__label">Chama a galera pro grupo</p>
+        <button className="ginfo__link" onClick={copy}><span>{link.replace('https://', '')}</span><small>Copiar</small></button>
+        <motion.button className="btn btn--green btn--block" whileTap={{ scale: 0.97 }} onClick={share}>Compartilhar link</motion.button>
+        <button className="gp__skip" onClick={() => { buzz(6); onChange() }}>Trocar de grupo</button>
+      </motion.div>
+    </div>
+  )
+}
+
+// "Pedido aceito! Você tá no grupo" → Bora beber → lista com quem tá no grupo
+export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () => void }) {
+  const [list, setList] = useState(false)
   return (
     <AnimatePresence mode="wait" initial={false}>
       {!list ? (
@@ -222,22 +281,7 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
             <span className="gmem__emoji">{g.emoji}</span>
             <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
           </div>
-          <ol className="gmem__list">
-            {(all ? [...first.slice(0, 6), ...rest, first[6]] : first).map((m, i) => (
-              <motion.li key={m.u} className={`gmem__row ${m.role === 'você' ? 'is-me' : ''}`}
-                initial={{ opacity: 0, x: -24, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }}
-                transition={{ delay: all ? (i < 6 ? 0 : (i - 6) * 0.05) : 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
-                <Avatar url={m.role === 'você' ? session?.user.avatar_url ?? null : null} name={m.u} size={38} ring={m.role === 'você'} />
-                <span className="gmem__who"><b>@{m.u}</b>{m.role && <small>{m.role === 'criou o grupo' ? '👑 ' : ''}{m.role}</small>}</span>
-                <span className="gmem__pts">{m.pts} <small>pts</small></span>
-              </motion.li>
-            ))}
-            {rest.length > 0 && !all && (
-              <motion.li key="more" className="gmem__more" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ delay: 0.7 }}>
-                <motion.button whileTap={{ scale: 0.94 }} onClick={() => { buzz(8); setAll(true) }}>+ {rest.length} no grupo · ver todos</motion.button>
-              </motion.li>
-            )}
-          </ol>
+          <MemberList group={g} />
           <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }} whileTap={{ scale: 0.96 }}
             onClick={() => { buzz(8); onClose() }}>Bora 🍻</motion.button>
         </motion.div>

@@ -1051,3 +1051,10 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .gph__q { font-size: 10.5px; white-space: nowrap; top: 34px; }
 .ask { z-index: 450; }
 .npops { top: calc(var(--safe-t) + 64px); }
+/* Tela do meu grupo (preview grupos) */
+.ginfo .gmem__list { max-height: none; overflow: visible; }
+.ginfo__share { display: flex; flex-direction: column; gap: 10px; margin-top: 18px; text-align: center; }
+.ginfo__label { margin: 0; color: var(--muted); font-size: 13px; font-weight: 600; }
+.ginfo__link { display: flex; align-items: center; gap: 10px; padding: 12px 14px; border-radius: 16px; background: var(--card); border: 1px dashed rgba(242, 179, 61, 0.45); color: var(--text); font-size: 14px; font-weight: 600; text-align: left; }
+.ginfo__link span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ginfo__link small { color: var(--amber); font-weight: 800; font-size: 13px; }
