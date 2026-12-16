@@ -367,6 +367,8 @@ export function Arena() {
 }
 
 function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, landed }: { post: Post; depth: number; onVote: (d: Dir) => void; onChat: () => void; onList: () => void; onOpen: () => void; comments?: PostComment[]; landed: React.MutableRefObject<string | null> }) {
+  // foto de lado (deitada): mostra inteira, com a própria foto desfocada atrás
+  const [wide, setWide] = useState(false)
   const slot = slotOf(post.created_at)
   const author = (
     <>
@@ -414,7 +416,9 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
       }}
       transition={{ type: 'spring', stiffness: 300, damping: 30 }}
     >
-      <img src={post.image_url} alt="" draggable={false} decoding="async" />
+      {wide && <img className="card__blur" src={post.image_url} alt="" draggable={false} />}
+      <img src={post.image_url} alt="" draggable={false} decoding="async" className={wide ? 'is-wide' : ''}
+        onLoad={(e) => { const i = e.currentTarget; setWide(i.naturalWidth > i.naturalHeight * 1.05) }} />
       <div className="card__shade" />
       {top && (
         <>

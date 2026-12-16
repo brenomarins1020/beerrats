@@ -578,7 +578,7 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 /* ───── Câmera do app ───── */
 .cam { position: absolute; inset: 0; z-index: 400; background: #000; display: flex; flex-direction: column; padding-top: var(--safe-t); }
 .cam__frame { position: relative; flex: 1; min-height: 0; display: grid; place-items: center; overflow: hidden; }
-.cam__frame video { width: 100%; max-height: 100%; aspect-ratio: 3 / 4; object-fit: cover; background: #000; }
+.cam__frame video { object-fit: cover; background: #000; transition: width 0.25s ease, height 0.25s ease; }
 .cam__frame video.is-mirror { transform: scaleX(-1); }
 .cam__snap { position: absolute; inset: 0; background: #fff; pointer-events: none; }
 .cam__error { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; padding: 30px; text-align: center; color: #fff; }
@@ -1128,3 +1128,22 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .pwhere__tick.is-on { background: var(--quente); border-color: var(--quente); }
 .pwhere__note { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
 .group-tag--both { background: rgba(242, 179, 61, 0.92); color: #2a1606; }
+
+.cam__lens { position: absolute; left: 50%; bottom: 14px; transform: translateX(-50%); display: flex; gap: 6px; padding: 4px; border-radius: 999px; background: rgba(0, 0, 0, 0.45); }
+.cam__lens button { width: 38px; height: 38px; border-radius: 50%; font-size: 12.5px; font-weight: 800; color: #fff; background: rgba(255, 255, 255, 0.12); transition: transform 0.15s, background 0.15s, color 0.15s; }
+.cam__lens button.is-on { color: #ffcc3d; background: rgba(0, 0, 0, 0.6); transform: scale(1.08); }
+.cam__formats { flex: none; display: flex; justify-content: center; gap: 6px; padding: 12px 0 0; }
+.cam__formats button { display: inline-flex; align-items: center; gap: 6px; height: 32px; padding: 0 12px; border-radius: 999px; font-size: 13px; font-weight: 700; color: rgba(255, 255, 255, 0.7); }
+.cam__formats button i { display: inline-block; border: 1.6px solid currentColor; border-radius: 3px; }
+.cam__formats button.is-on { color: #2a1606; background: var(--amber); }
+.card > img.card__blur { filter: blur(22px) brightness(0.55); transform: scale(1.25); }
+.card > img.is-wide { object-fit: contain; }
+.pwhere__chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.pchip { display: inline-flex; align-items: center; gap: 6px; height: 34px; max-width: 100%; padding: 0 12px 0 6px; border-radius: 999px; background: var(--card); border: 1.5px solid var(--line); color: var(--text); font-size: 13.5px; }
+.pchip b { font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 130px; }
+.pchip.is-on { border-color: var(--quente); background: rgba(47, 196, 126, 0.14); }
+.pchip__tick { width: 20px; height: 20px; flex: none; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 11px; font-weight: 900; color: #fff; border: 1.5px solid var(--line); }
+.pchip.is-on .pchip__tick { background: var(--quente); border-color: var(--quente); }
+.pchip__pic { font-size: 15px; line-height: 1; flex: none; }
+.pchip__pic.gpic { width: 20px; height: 20px; border-radius: 6px; }
+.pchip--add { border-style: dashed; padding-left: 12px; color: var(--muted); }

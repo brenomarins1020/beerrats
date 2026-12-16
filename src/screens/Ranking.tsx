@@ -61,6 +61,14 @@ export function Ranking() {
   }, [])
   useEffect(() => { if (scope === 'grupo' && !group) setScope('geral') }, [group, scope])
 
+  // Ao abrir a aba nada se mexe; só depois, quando os pontos mudam ao vivo, a pessoa desliza pro lugar novo
+  const [still, setStill] = useState(true)
+  useEffect(() => {
+    if (tab !== 'ranking') { setStill(true); return }
+    const t = setTimeout(() => setStill(false), 700)
+    return () => clearTimeout(t)
+  }, [tab, scope])
+  const lay = still ? false : 'position'
   const me = session?.user.id
   const userRow = (u: User): Row => ({
     id: u.id, name: '@' + u.username, points: u.points, me: u.id === me, streak: u.streak,
@@ -129,11 +137,11 @@ export function Ranking() {
               const r = podium[i]
               if (!r) return <div key={i} className="podium__col" />
               return (
-                <motion.div key={`${scope}-${r.id}`} layout="position" transition={enter(i)} initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} role="button" className={`podium__col podium__col--${i + 1}`} onClick={r.open}>
+                <motion.div key={`${scope}-${r.id}`} layout={lay} transition={MOVE} initial={false} role="button" className={`podium__col podium__col--${i + 1}`} onClick={r.open}>
                   {i === 0 && <span className="podium__crown"><IconCrown size={30} /></span>}
-                  <motion.span className="podium__av" layoutId={`av-${scope}-${r.id}`} transition={MOVE}>
+                  <span className="podium__av">
                     {r.pic(i === 0 ? 78 : 62, true)}
-                  </motion.span>
+                  </span>
                   <strong>{r.name} {r.streak !== undefined && <Fire n={r.streak} />}</strong>
                   <div className={`podium__base podium__base--${i + 1}`}>
                     <span className="podium__pos">{i + 1}º</span>
@@ -147,10 +155,10 @@ export function Ranking() {
           {rest.length > 0 && (
             <ol className="rank-list">
               {rest.map((r, k) => (
-                <motion.li key={`${scope}-${r.id}`} layout="position" transition={enter(k + 3)} initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }}
+                <motion.li key={`${scope}-${r.id}`} layout={lay} transition={MOVE} initial={false}
                   className={`rank-row ${r.me ? 'is-me' : ''}`} onClick={r.open}>
                   <span className="rank-row__pos">{k + 4}º</span>
-                  <motion.span layoutId={`av-${scope}-${r.id}`} transition={MOVE} style={{ display: 'inline-flex' }}>{r.pic(38)}</motion.span>
+                  <span style={{ display: 'inline-flex' }}>{r.pic(38)}</span>
                   <div className="rank-row__who">
                     <strong>{r.name} {r.streak !== undefined && <Fire n={r.streak} />}</strong>
                     {r.sub && <span>{r.sub}</span>}
@@ -167,10 +175,6 @@ export function Ranking() {
 }
 
 const MOVE = { type: 'spring' as const, stiffness: 380, damping: 34 }
-// Nomes chegando de cima, um depois do outro (só mexe em transform/opacity = liso)
-const SMOOTH = [0.25, 1, 0.5, 1] as const
-const enter = (k: number) => ({ ...MOVE, opacity: { duration: 0.32, delay: 0.03 + k * 0.04 }, y: { duration: 0.42, ease: SMOOTH, delay: 0.03 + k * 0.04 } })
-
 // Número de pontos que dá um pulinho amarelo quando muda
 function Pts({ n, suffix = '', className }: { n: number; suffix?: string; className?: string }) {
   const prev = useRef(n)

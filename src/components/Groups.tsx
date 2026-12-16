@@ -548,32 +548,27 @@ export function PostWhere({ value, onChange }: { value: Where; onChange: (v: Whe
     if ((next.geral ? 1 : 0) + next.groups.length === 0) { buzz(15); toast('Escolhe pelo menos um lugar pra postar', 'info'); return }
     buzz(6); onChange(next)
   }
-  const tick = (on: boolean) => <i className={`pwhere__tick ${on ? 'is-on' : ''}`}>{on ? '✓' : ''}</i>
   return (
     <div className="pwhere">
-      <p className="pwhere__label">Postar em {groups.length > 0 && <small>· pode marcar mais de um</small>}</p>
-      <div className="pwhere__opts">
+      <p className="pwhere__label">Postar em {groups.length > 1 && <small>· toca pra tirar ou pôr</small>}</p>
+      <div className="pwhere__chips">
         {groups.map((g) => {
           const on = value.groups.includes(g.id)
           return (
-            <motion.button key={g.id} className={`pwhere__opt ${on ? 'is-on' : ''}`} whileTap={{ scale: 0.95 }}
+            <motion.button key={g.id} className={`pchip ${on ? 'is-on' : ''}`} whileTap={{ scale: 0.94 }}
               onClick={() => toggle({ ...value, groups: on ? value.groups.filter((x) => x !== g.id) : [...value.groups, g.id] })}>
-              {tick(on)}<GroupPic g={g} className="pwhere__pic" /><b>{g.name}</b><small>Galera do grupo</small>
+              <i className="pchip__tick">{on ? '✓' : ''}</i><GroupPic g={g} className="pchip__pic" /><b>{g.name}</b>
             </motion.button>
           )
         })}
-        <motion.button className={`pwhere__opt ${value.geral ? 'is-on' : ''}`} whileTap={{ scale: 0.95 }}
+        <motion.button className={`pchip ${value.geral ? 'is-on' : ''}`} whileTap={{ scale: 0.94 }}
           onClick={() => (groups.length ? toggle({ ...value, geral: !value.geral }) : undefined)}>
-          {groups.length > 0 && tick(value.geral)}<span>🌍</span><b>Geral</b><small>Todo mundo vê</small>
+          {groups.length > 0 && <i className="pchip__tick">{value.geral ? '✓' : ''}</i>}<span className="pchip__pic">🌍</span><b>Geral</b>
         </motion.button>
         {!groups.length && (pendings[0] ? (
-          <div className="pwhere__opt pwhere__opt--add">
-            <span>⏳</span><b>{pendings[0].name}</b><small>Esperando aceitar</small>
-          </div>
+          <span className="pchip pchip--add">⏳ <b>{pendings[0].name}</b></span>
         ) : (
-          <motion.button className="pwhere__opt pwhere__opt--add" onClick={() => openGroups()} whileTap={{ scale: 0.95 }}>
-            <span>👥</span><b>Grupo</b><small>Entrar ou criar</small>
-          </motion.button>
+          <motion.button className="pchip pchip--add" onClick={() => openGroups()} whileTap={{ scale: 0.94 }}>👥 <b>Entrar num grupo</b></motion.button>
         ))}
       </div>
       {count > 1 && <p className="pwhere__note">Uma foto só, em {count} lugares · conta ponto 1 vez</p>}
