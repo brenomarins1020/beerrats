@@ -1,23 +1,26 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openMyPost, syncComments, openGroups, requestJoin, setMyGroup, simulateRequest,
-  useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
-import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
+import { answerRequest, cancelRequest, createGroup, groupLink, leaveGroup, markNotifsRead, openGroups, openMyPost, refreshGroup, refreshNotifs,
+  requestJoin, setGroupPhoto, useGroupMembers, useGroupsLoaded, useMyGroup, useNotifs, usePendingGroup, type Notif } from '../lib/groups'
 import { useStore } from '../lib/store'
 import { api } from '../lib/api'
-import { onCommentsLive } from '../lib/live'
+import { onCommentsLive, onGroupsLive } from '../lib/live'
 import { buzz } from '../lib/haptics'
+import { fmtPts } from '../lib/points'
+import type { Group, GroupMember } from '../lib/types'
 import { Avatar } from './Avatar'
 import { GroupsDemo } from './GroupsDemo'
 import { AvatarCropper } from './AvatarCropper'
 import { IconBell, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'done'
-// Foto do grupo (ou o emoji, se não tiver foto)
-export function GroupPic({ g, className = '' }: { g: { emoji: string; photo?: string }; className?: string }) {
-  return g.photo ? <span className={`${className} gpic`}><img src={g.photo} alt="" draggable={false} /></span> : <span className={className}>{g.emoji}</span>
+
+// Foto do grupo (ou uma 🍺, se não tiver foto)
+export function GroupPic({ g, className = '' }: { g: { photo_url?: string | null }; className?: string }) {
+  return g.photo_url ? <span className={`${className} gpic`}><img src={g.photo_url} alt="" draggable={false} /></span> : <span className={className}>🍺</span>
 }
+
 // Botão que abre a galeria; depois dá pra ajustar a foto (zoom + arrastar) antes de usar
 function PhotoInput({ onPick, children, className }: { onPick: (url: string) => void; children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLInputElement>(null)
@@ -37,28 +40,52 @@ function PhotoInput({ onPick, children, className }: { onPick: (url: string) => 
 
 const slide = { initial: { opacity: 0, x: 18 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -18 }, transition: { duration: 0.28, ease: [0.25, 1, 0.5, 1] } }
 
+// Compartilhar o link do grupo (abre o compartilhar do celular; sem ele, WhatsApp)
+async function shareGroup(g: Group) {
+  buzz(8)
+  const msg = `Entra no grupo ${g.name} no Beer Rats! 🍺 ${groupLink(g)}`
+  if (navigator.share) { try { await navigator.share({ text: msg }) } catch { /* cancelou */ } return }
+  window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener')
+}
+
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
-export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 'home' }: { onDone: () => void; onSkip?: () => void; skipLabel?: string; start?: Step }) {
+export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 'home', focusId = null }: { onDone: () => void; onSkip?: () => void; skipLabel?: string; start?: Step; focusId?: string | null }) {
+  const { session, toast } = useStore()
   const pending = usePendingGroup()
-  const [step, setStep] = useState<Step>(start)
+  const mine = useMyGroup()
+  const [step, setStep] = useState<Step>(focusId ? 'join' : start)
   const [name, setName] = useState('')
-  const emoji = '🍺' // sem foto, o grupo usa uma 🍺
   const [photo, setPhoto] = useState<string | undefined>()
   const [q, setQ] = useState('')
+  const [list, setList] = useState<Group[] | null>(null)
   const [made, setMade] = useState<Group | null>(null)
   const [err, setErr] = useState('')
+  const [busy, setBusy] = useState<string | null>(null)
 
-  const create = () => {
+  // Lista de grupos (busca enquanto digita)
+  useEffect(() => {
+    if (step !== 'join' || !session) return
+    let alive = true
+    const t = setTimeout(() => {
+      api.groupsSearch(session.token, q.trim(), q.trim() ? null : focusId).then((l) => alive && setList(Array.isArray(l) ? l : [])).catch(() => alive && setList([]))
+    }, q ? 250 : 0)
+    return () => { alive = false; clearTimeout(t) }
+  }, [step, q, session, focusId, pending?.id])
+
+  const create = async () => {
     if (name.trim().length < 3) return setErr('O nome precisa de pelo menos 3 letras')
-    buzz([10, 30, 10])
-    const g: Group = { id: 'new', name: name.trim(), emoji, photo, code: newCode(name), members: 1, owner: 'você', mine: true }
-    setMade(g); setMyGroup(g); setStep('done'); simulateRequest()
+    setBusy('create'); setErr('')
+    try {
+      const g = await createGroup(name.trim(), photo)
+      buzz([10, 30, 10])
+      setMade(g); setStep('done')
+    } catch (e) { setErr((e as Error).message) } finally { setBusy(null) }
   }
-  // Pedir pra entrar: o pedido vai pro sininho do perfil e aparece um aviso pequeno no canto
-  const ask = (g: Group) => { buzz([10, 30, 10]); requestJoin(g); onDone() }
-  const qq = q.trim().toLowerCase()
-  const list = MOCK_GROUPS.filter((g) => !qq || g.name.toLowerCase().includes(qq))
-  const invite = made ? `https://wa.me/?text=${encodeURIComponent(`Entra no meu grupo ${made.emoji} ${made.name} no Beer Rats! 🍺 Procura por "${made.name}" e pede pra entrar: https://beerrats.vercel.app`)}` : ''
+  // Pedir pra entrar: o pedido vai pro sininho do dono e aparece um aviso pequeno no canto
+  const ask = async (g: Group) => {
+    setBusy(g.id)
+    try { await requestJoin(g); buzz([10, 30, 10]); onDone() } catch (e) { toast((e as Error).message, 'gelada') } finally { setBusy(null) }
+  }
 
   return (
     <div className="gp">
@@ -86,8 +113,11 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
               </PhotoInput>
               <input className="gp__input" placeholder="Nome do grupo" value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setErr('') }} />
             </div>
+            {mine && <p className="gp__hint">Criando um grupo novo você sai do {mine.name}.</p>}
             <p className="auth__error">{err}</p>
-            <button className="btn btn--green btn--block" onClick={create}>Criar grupo</button>
+            <button className="btn btn--green btn--block" onClick={create} disabled={busy === 'create'}>
+              {busy === 'create' ? <span className="dots"><i /><i /><i /></span> : 'Criar grupo'}
+            </button>
             <button className="gp__skip" onClick={() => setStep('home')}>Voltar</button>
           </motion.div>
         )}
@@ -98,31 +128,31 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
             <input className="gp__input" placeholder="Procurar grupo pelo nome" value={q} onChange={(e) => setQ(e.target.value)} autoCapitalize="none" autoCorrect="off" />
             <p className="gp__hint">Você pede pra entrar e o criador do grupo precisa aceitar.</p>
             <div className="gp__list">
-              {list.map((g, i) => {
-                const wait = pending?.id === g.id
+              {list === null ? <p className="gp__empty"><span className="dots"><i /><i /><i /></span></p> : list.map((g, i) => {
+                const wait = g.pending || pending?.id === g.id
                 return (
                   <motion.div key={g.id} className="gp__row" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04, duration: 0.3, ease: [0.25, 1, 0.5, 1] }}>
                     <div className="gp__row-main">
                       <GroupPic g={g} className="gp__row-ic" />
-                      <span className="gp__row-txt"><b>{g.name}</b><small>{g.members} membros · criado por @{g.owner}</small></span>
-                      {wait ? <span className="gp__wait">⏳ Pedido enviado</span>
-                        : <motion.button className="gp__join" onClick={() => ask(g)} whileTap={{ scale: 0.9 }}>Pedir pra entrar</motion.button>}
+                      <span className="gp__row-txt"><b>{g.name}</b><small>{g.members} {g.members === 1 ? 'membro' : 'membros'} · criado por @{g.owner}</small></span>
+                      {g.member ? <span className="gp__wait">✅ Você tá aqui</span>
+                        : wait ? <span className="gp__wait">⏳ Pedido enviado</span>
+                        : <motion.button className="gp__join" onClick={() => ask(g)} whileTap={{ scale: 0.9 }} disabled={!!busy}>{busy === g.id ? '…' : 'Pedir pra entrar'}</motion.button>}
                     </div>
                   </motion.div>
                 )
               })}
-              {!list.length && <p className="gp__empty">Nenhum grupo com esse nome 🤔<br />Que tal criar um?</p>}
+              {list?.length === 0 && <p className="gp__empty">{q ? <>Nenhum grupo com esse nome 🤔<br />Que tal criar um?</> : <>Ainda não tem nenhum grupo 🤔<br />Cria o primeiro!</>}</p>}
             </div>
-            <button className="gp__skip" onClick={() => setStep('home')}>Voltar</button>
+            <button className="gp__skip" onClick={() => { setQ(''); setStep('home') }}>Voltar</button>
           </motion.div>
         )}
-
 
         {step === 'done' && made && (
           <motion.div key="done" className="gp__step" {...slide}>
             <motion.div className="gp__hero gp__hero--done" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}><GroupPic g={made} className="gp__hero-pic" /></motion.div>
             <h2>{made.name}</h2>
-            <a className="btn btn--green btn--block" href={invite} target="_blank" rel="noopener noreferrer" onClick={() => buzz(8)}>Convidar no WhatsApp</a>
+            <button className="btn btn--green btn--block" onClick={() => shareGroup(made)}>Convidar a galera</button>
             <button className="gp__skip gp__skip--strong" onClick={onDone}>Pronto 🍺</button>
           </motion.div>
         )}
@@ -131,36 +161,36 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
   )
 }
 
-// Tela cheia com o seletor (aberta pelo perfil, pela Arena, pelo postar...)
+// Tela cheia com o seletor (aberta pelo perfil, pela Arena, pelo postar, pelo link de convite...)
 export function GroupsSheet() {
   const [open, setOpen] = useState(false)
+  const [focus, setFocus] = useState<string | null>(null)
   const [change, setChange] = useState(false)
   const g = useMyGroup()
   const pending = usePendingGroup()
   useEffect(() => {
-    const on = () => { setChange(false); setOpen(true) }
+    const on = (e: Event) => { setFocus((e as CustomEvent).detail ?? null); setChange(false); setOpen(true); void refreshGroup() }
     window.addEventListener('br:groups-open', on)
     return () => window.removeEventListener('br:groups-open', on)
   }, [])
-  if (!PREVIEW_GRUPOS) return null
+  // chegou pelo link do próprio grupo: mostra o grupo
+  const showInfo = g && !change && (!focus || focus === g.id)
   return (
     <AnimatePresence>
       {open && (
         <motion.div className="gsheet" initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 40 }}>
           <button className="icon-btn gsheet__x" onClick={() => setOpen(false)} aria-label="Fechar"><IconX /></button>
-          {pending ? (
+          {pending && !focus && !change ? (
             <div className="gp__step">
-              <div className="gp__hero">{pending.accepted ? '✅' : '⏳'}</div>
-              <h2>{pending.accepted ? 'Pedido aceito!' : 'Esperando aceitar'}</h2>
-              <p className="gp__sub">{pending.accepted
-                ? <>O <b>@{pending.owner}</b> aceitou. Abre o sininho 🔔 no seu perfil pra entrar no {pending.emoji} <b>{pending.name}</b>.</>
-                : <>Você pediu pra entrar no {pending.emoji} <b>{pending.name}</b>. O <b>@{pending.owner}</b> precisa aceitar — a resposta chega no sininho 🔔.</>}</p>
-              <button className="gp__skip" onClick={() => { cancelRequest(); buzz(8) }}>Cancelar pedido</button>
+              <div className="gp__hero">⏳</div>
+              <h2>Esperando aceitar</h2>
+              <p className="gp__sub">Você pediu pra entrar no <b>{pending.name}</b>. O <b>@{pending.owner}</b> precisa aceitar — a resposta chega no sininho 🔔.</p>
+              <button className="gp__skip" onClick={() => { buzz(8); void cancelRequest() }}>Cancelar pedido</button>
             </div>
-          ) : g && !change ? (
-            <GroupInfo group={g} onChange={() => setChange(true)} />
+          ) : showInfo ? (
+            <GroupInfo group={g!} onChange={() => setChange(true)} onLeft={() => setOpen(false)} />
           ) : (
-            <GroupPicker key={g?.id ?? 'none'} onDone={() => setOpen(false)} />
+            <GroupPicker key={(g?.id ?? 'none') + (focus ?? '')} focusId={focus} onDone={() => setOpen(false)} />
           )}
         </motion.div>
       )}
@@ -168,17 +198,25 @@ export function GroupsSheet() {
   )
 }
 
-// Aviso pra quem já tem conta: "Chegaram os grupos" + Entrar em um grupo (só na preview ?preview=grupos)
+// Aviso pra quem já tem conta e ainda não tem grupo: "Chegaram os grupos" (aparece uma vez)
 export function GroupsAnnounce() {
+  const { session } = useStore()
   const g = useMyGroup()
-  const [open, setOpen] = useState(PREVIEW_GRUPOS && !PREVIEW_GRUPOS_NOVO && !g)
+  const pending = usePendingGroup()
+  const loaded = useGroupsLoaded()
+  const key = 'br_announce_grupos_' + (session?.user.username ?? '')
+  const [open, setOpen] = useState(false)
   const [more, setMore] = useState(false)
+  useEffect(() => {
+    if (!loaded || localStorage.getItem(key)) return
+    localStorage.setItem(key, '1')
+    if (!g && !pending && !new URLSearchParams(location.search).get('g')) { const t = setTimeout(() => setOpen(true), 900); return () => clearTimeout(t) }
+  }, [loaded]) // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <AnimatePresence>
       {open && (
         <motion.div className="announce" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
           <motion.div className="announce__card gcard" initial={{ scale: 0.9, y: 20 }} animate={{ scale: 1, y: 0 }} exit={{ scale: 0.95, opacity: 0 }} transition={{ type: 'spring', stiffness: 320, damping: 26 }}>
-            <span className="announce__tag gcard__tag">PREVIEW · quem já tem conta</span>
             {!more ? (
               <div className="gcard__top">
                 <div className="gcard__phone"><GroupsDemo /></div>
@@ -197,36 +235,26 @@ export function GroupsAnnounce() {
   )
 }
 
-// Membros de exemplo do grupo (preview)
-const NAMES = ['xoxinha', 'leaozinho', 'bebum', 'pinguço', 'ceva_gelada', 'zé_ceva', 'rata_de_bar', 'ratao', 'chopinho', 'mestre_cervejeiro',
-  'gelada_10', 'bar_do_ze', 'cachaceiro', 'lupulo', 'saideira', 'brahmeiro', 'happy_hour', 'pe_de_cana', 'bebe_agua', 'copo_cheio']
-function members(g: Group, me: string) {
-  if (g.mine) {
-    const others = NAMES.filter((u) => u !== me).slice(0, Math.max(0, g.members - 1)).map((u) => ({ u, role: '' }))
-    return [...others, { u: me, role: 'você · criou o grupo' }].map((x, i) => ({ ...x, pts: Math.max(1, Math.round(48 - i * 3.1 + (i % 3) * 2)) }))
-  }
-  const others = NAMES.filter((u) => u !== g.owner && u !== me)
-  const list = [{ u: g.owner, role: 'criou o grupo' }, ...others.slice(0, Math.max(0, g.members - 2)).map((u) => ({ u, role: '' })), { u: me, role: 'você' }]
-  return list.map((x, i) => ({ ...x, pts: Math.max(1, Math.round(48 - i * 3.1 + (i % 3) * 2)) }))
-}
-
-// Lista de quem tá no grupo: primeiro 7 (você sempre aparece); o "+N" abre o resto
-function MemberList({ group: g }: { group: Group }) {
-  const { session } = useStore()
+// Lista de quem tá no grupo (do que tem mais ponto pro que tem menos): primeiro 7 (você sempre aparece); o "+N" abre o resto
+function MemberList() {
+  const mem = useGroupMembers()
+  const { session, openProfile } = useStore()
   const [all, setAll] = useState(false)
-  const me = session?.user.username ?? 'voce'
-  const mem = members(g, me)
-  const first = mem.length > 7 ? [...mem.slice(0, 6), mem[mem.length - 1]] : mem
-  const rest = mem.length > 7 ? mem.slice(6, mem.length - 1) : []
+  const meIdx = mem.findIndex((m) => m.me)
+  const top = mem.slice(0, 6)
+  const first: GroupMember[] = meIdx >= 6 ? [...top, mem[meIdx]] : mem.slice(0, 7)
+  const rest = mem.filter((m) => !first.includes(m))
+  const shown = all ? mem : first
   return (
     <ol className="gmem__list">
-      {(all ? [...first.slice(0, 6), ...rest, first[6]] : first).map((m, i) => (
-        <motion.li key={m.u} className={`gmem__row ${m.role.startsWith('você') ? 'is-me' : ''}`}
+      {shown.map((m, i) => (
+        <motion.li key={m.username} className={`gmem__row ${m.me ? 'is-me' : ''}`}
           initial={{ opacity: 0, x: -24, scale: 0.96 }} animate={{ opacity: 1, x: 0, scale: 1 }}
-          transition={{ delay: all ? (i < 6 ? 0 : (i - 6) * 0.05) : 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}>
-          <Avatar url={m.role.startsWith('você') ? session?.user.avatar_url ?? null : null} name={m.u} size={38} ring={m.role.startsWith('você')} />
-          <span className="gmem__who"><b>@{m.u}</b>{m.role && <small>{m.role.includes('criou') ? '👑 ' : ''}{m.role}</small>}</span>
-          <span className="gmem__pts">{m.pts} <small>pts</small></span>
+          transition={{ delay: all ? 0 : 0.12 + i * 0.07, type: 'spring', stiffness: 420, damping: 30 }}
+          onClick={() => { if (!m.me) openProfile(m.username) }}>
+          <Avatar url={m.me ? session?.user.avatar_url ?? m.avatar_url : m.avatar_url} name={m.username} size={38} ring={m.me} />
+          <span className="gmem__who"><b>@{m.username}</b>{(m.owner || m.me) && <small>{m.owner ? '👑 criou o grupo' : ''}{m.owner && m.me ? ' · ' : ''}{m.me ? 'você' : ''}</small>}</span>
+          <span className="gmem__pts">{fmtPts(m.points)} <small>pts</small></span>
         </motion.li>
       ))}
       {rest.length > 0 && !all && (
@@ -239,35 +267,34 @@ function MemberList({ group: g }: { group: Group }) {
 }
 
 // Tela do meu grupo (tocando no nome do grupo no perfil): membros + link pra compartilhar
-function GroupInfo({ group: g, onChange }: { group: Group; onChange: () => void }) {
-  const { toast } = useStore()
-  const link = `https://beerrats.vercel.app/?g=${g.code}`
-  const msg = `Entra no grupo ${g.emoji} ${g.name} no Beer Rats! 🍺 ${link}`
-  const share = async () => {
-    buzz(8)
-    if (navigator.share) { try { await navigator.share({ text: msg }); return } catch { return } }
-    window.open(`https://wa.me/?text=${encodeURIComponent(msg)}`, '_blank', 'noopener')
-  }
+function GroupInfo({ group: g, onChange, onLeft }: { group: Group; onChange: () => void; onLeft: () => void }) {
+  const { toast, ask } = useStore()
+  const link = groupLink(g)
   const copy = async () => {
     buzz(8)
     try { await navigator.clipboard.writeText(link); toast('Link copiado 🔗', 'quente') } catch { toast('Não deu pra copiar', 'gelada') }
+  }
+  const leave = async () => {
+    if (!(await ask({ title: `Sair do ${g.name}?`, text: g.mine && g.members > 1 ? 'Quem entrou primeiro vira o dono do grupo.' : undefined, ok: 'Sair', danger: true }))) return
+    try { await leaveGroup(); buzz(10); toast(`Você saiu do ${g.name}`, 'info'); onLeft() } catch (e) { toast((e as Error).message, 'gelada') }
   }
   return (
     <div className="gjoin__in gmem ginfo">
       <div className="gmem__head">
         {g.mine ? (
-          <PhotoInput className="ginfo__pic" onPick={(url) => { setMyGroup({ ...g, photo: url }); toast('Foto do grupo atualizada 📸', 'quente') }}>
+          <PhotoInput className="ginfo__pic" onPick={async (url) => { try { await setGroupPhoto(url); toast('Foto do grupo atualizada 📸', 'quente') } catch (e) { toast((e as Error).message, 'gelada') } }}>
             <GroupPic g={g} className="gmem__emoji" /><i>📷</i>
           </PhotoInput>
         ) : <GroupPic g={g} className="gmem__emoji" />}
-        <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? "membro" : "membros"}</small></div>
+        <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? 'membro' : 'membros'}</small></div>
       </div>
-      <MemberList group={g} />
+      <MemberList />
       <motion.div className="ginfo__share" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}>
         <p className="ginfo__label">Chama a galera pro grupo</p>
         <button className="ginfo__link" onClick={copy}><span>{link.replace('https://', '')}</span><small>Copiar</small></button>
-        <motion.button className="btn btn--green btn--block" whileTap={{ scale: 0.97 }} onClick={share}>Compartilhar link</motion.button>
+        <motion.button className="btn btn--green btn--block" whileTap={{ scale: 0.97 }} onClick={() => shareGroup(g)}>Compartilhar link</motion.button>
         <button className="gp__skip" onClick={() => { buzz(6); onChange() }}>Trocar de grupo</button>
+        <button className="gp__skip ginfo__leave" onClick={leave}>Sair do grupo</button>
       </motion.div>
     </div>
   )
@@ -276,6 +303,7 @@ function GroupInfo({ group: g, onChange }: { group: Group; onChange: () => void 
 // "Pedido aceito! Você tá no grupo" → Bora beber → lista com quem tá no grupo
 export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () => void }) {
   const [list, setList] = useState(false)
+  const cur = useMyGroup()
   return (
     <AnimatePresence mode="wait" initial={false}>
       {!list ? (
@@ -298,9 +326,9 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
         <motion.div key="list" className="gjoin__in gmem" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           <div className="gmem__head">
             <GroupPic g={g} className="gmem__emoji" />
-            <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? "membro" : "membros"}</small></div>
+            <div><h2>{g.name}</h2><small>{(cur ?? g).members} membros</small></div>
           </div>
-          <MemberList group={g} />
+          <MemberList />
           <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }} whileTap={{ scale: 0.96 }}
             onClick={() => { buzz(8); onClose() }}>Bora 🍻</motion.button>
         </motion.div>
@@ -309,7 +337,7 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
   )
 }
 
-// Se a tela do pedido foi fechada, a animação aparece por cima de tudo quando aceitarem
+// Quando aceitam meu pedido, a animação aparece por cima de tudo (ao vivo)
 export function GroupJoinedFx() {
   const [g, setG] = useState<Group | null>(null)
   useEffect(() => {
@@ -364,7 +392,13 @@ export function NotifPop() {
   )
 }
 
-const ago = (t: number) => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'agora' : `${m} min` }
+const ago = (t: number) => {
+  const m = Math.round((Date.now() - t) / 60000)
+  if (m < 1) return 'agora'
+  if (m < 60) return `${m} min`
+  const h = Math.round(m / 60)
+  return h < 24 ? `${h} h` : `${Math.round(h / 24)} d`
+}
 
 function NotifItem({ n }: { n: Notif }) {
   const pending = usePendingGroup()
@@ -382,29 +416,39 @@ function NotifItem({ n }: { n: Notif }) {
       </button>
     )
   }
-  const g = n.group!
+  const g = n.group
+  if (!g) return null
   if (n.kind === 'request') return (
     <div className="nitem">
-      <Avatar url={null} name={n.user ?? ''} size={38} />
+      <Avatar url={n.avatar_url ?? null} name={n.user ?? ''} size={38} />
       <div className="nitem__body">
-        <p><b>@{n.user}</b> quer entrar no seu grupo {g.emoji} <b>{g.name}</b></p>
+        <p><b>@{n.user}</b> quer entrar no seu grupo <b>{g.name}</b></p>
         <small>{ago(n.at)}</small>
-        {n.answer ? <span className={`nitem__done ${n.answer === 'aceito' ? 'is-ok' : ''}`}>{n.answer === 'aceito' ? '✅ Você aceitou' : 'Você recusou'}</span> : (
+        {n.status === 'pending' ? (
           <div className="nitem__btns">
-            <motion.button className="nitem__no" whileTap={{ scale: 0.92 }} onClick={() => { buzz(10); answerRequest(n.id, false) }}>Recusar</motion.button>
-            <motion.button className="nitem__yes" whileTap={{ scale: 0.92 }} onClick={() => { buzz([10, 30, 10]); answerRequest(n.id, true) }}>Aceitar</motion.button>
+            <motion.button className="nitem__no" whileTap={{ scale: 0.92 }} onClick={() => { buzz(10); void answerRequest(n, false) }}>Recusar</motion.button>
+            <motion.button className="nitem__yes" whileTap={{ scale: 0.92 }} onClick={() => { buzz([10, 30, 10]); void answerRequest(n, true) }}>Aceitar</motion.button>
           </div>
-        )}
+        ) : <span className={`nitem__done ${n.status === 'accepted' ? 'is-ok' : ''}`}>{n.status === 'accepted' ? '✅ Você aceitou' : n.status === 'withdrawn' ? 'Pedido retirado' : 'Você recusou'}</span>}
       </div>
     </div>
   )
-  if (n.kind === 'accepted') return (
+  if (n.status === 'accepted') return (
     <div className="nitem">
       <span className="nitem__ic nitem__ic--ok">✅</span>
       <div className="nitem__body">
-        <p><b>@{n.user}</b> aceitou seu pedido! Você entrou no {g.emoji} <b>{g.name}</b>.</p>
+        <p><b>@{n.user}</b> aceitou seu pedido! Você entrou no <b>{g.name}</b>.</p>
         <small>{ago(n.at)}</small>
-        <span className="nitem__done is-ok">Você já tá no grupo 🍻</span>
+        <span className="nitem__done is-ok">Você tá no grupo 🍻</span>
+      </div>
+    </div>
+  )
+  if (n.status === 'declined') return (
+    <div className="nitem">
+      <span className="nitem__ic">🙅</span>
+      <div className="nitem__body">
+        <p><b>@{n.user}</b> recusou seu pedido pro <b>{g.name}</b>.</p>
+        <small>{ago(n.at)}</small>
       </div>
     </div>
   )
@@ -412,12 +456,12 @@ function NotifItem({ n }: { n: Notif }) {
     <div className="nitem">
       <span className="nitem__ic">📨</span>
       <div className="nitem__body">
-        <p>Você pediu pra entrar no {g.emoji} <b>{g.name}</b>. Fala com o <b>@{n.user}</b>, dono do grupo, pra ele aceitar 😉</p>
+        <p>Você pediu pra entrar no <b>{g.name}</b>. Fala com o <b>@{n.user}</b>, dono do grupo, pra aceitar 😉</p>
         <small>{ago(n.at)}</small>
-        {n.withdrawn ? <span className="nitem__done">Você retirou o pedido</span>
+        {n.status === 'withdrawn' ? <span className="nitem__done">Você retirou o pedido</span>
           : pending?.id === g.id && (
             <motion.button className="nitem__no nitem__enter" whileTap={{ scale: 0.95 }}
-              onClick={async () => { if (await ask({ title: `Retirar o pedido pro ${g.name}?`, ok: 'Retirar', danger: true })) { buzz(10); cancelRequest() } }}>
+              onClick={async () => { if (await ask({ title: `Retirar o pedido pro ${g.name}?`, ok: 'Retirar', danger: true })) { buzz(10); void cancelRequest() } }}>
               Retirar pedido
             </motion.button>
           )}
@@ -437,9 +481,8 @@ export function NotifBell({ active }: { active: boolean }) {
     window.addEventListener('br:notif-close', close)
     return () => window.removeEventListener('br:notif-close', close)
   }, [])
-  if (!PREVIEW_GRUPOS) return null
   // abrindo o sino, os avisinhos do canto somem (já estão aqui na lista)
-  const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead(); window.dispatchEvent(new Event('br:notif-pops-clear')) }
+  const toggle = () => { buzz(8); setOpen((o) => !o); markNotifsRead(); window.dispatchEvent(new Event('br:notif-pops-clear')); void refreshNotifs() }
   return (
     <>
       <button className="icon-btn icon-btn--glass nbell" onClick={toggle} aria-label="Notificações">
@@ -458,7 +501,7 @@ export function NotifBell({ active }: { active: boolean }) {
                 {list.length === 0 ? <p className="npanel__empty">Nada por aqui ainda 🍺</p> : (
                   <div className="npanel__list">
                     {list.map((n, i) => (
-                      <motion.div key={n.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: i * 0.05 }}>
+                      <motion.div key={n.id} initial={{ opacity: 0, x: 14 }} animate={{ opacity: 1, x: 0 }} transition={{ delay: Math.min(i, 8) * 0.04 }}>
                         <NotifItem n={n} />
                       </motion.div>
                     ))}
@@ -477,7 +520,7 @@ export function NotifBell({ active }: { active: boolean }) {
 // Bolinha vermelha na aba Perfil (abrindo o perfil, ela fica só no sininho)
 export function NavNotifDot({ active }: { active: boolean }) {
   const list = useNotifs()
-  if (!PREVIEW_GRUPOS || active || !list.some((n) => !n.read)) return null
+  if (active || !list.some((n) => !n.read)) return null
   return <motion.span className="ndot ndot--nav" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>
 }
 
@@ -501,7 +544,7 @@ export function PostWhere({ value, onChange }: { value: 'geral' | 'grupo'; onCha
             <span>⏳</span><b>{pending.name}</b><small>Esperando aceitar</small>
           </div>
         ) : (
-          <motion.button className="pwhere__opt pwhere__opt--add" onClick={openGroups} whileTap={{ scale: 0.95 }}>
+          <motion.button className="pwhere__opt pwhere__opt--add" onClick={() => openGroups()} whileTap={{ scale: 0.95 }}>
             <span>👥</span><b>Grupo</b><small>Entrar ou criar</small>
           </motion.button>
         )}
@@ -510,22 +553,19 @@ export function PostWhere({ value, onChange }: { value: 'geral' | 'grupo'; onCha
   )
 }
 
-// Busca os comentários nas minhas fotos (a cada 20s e quando o app volta pra frente) e joga no sininho
-export function CommentNotifs() {
+// Mantém grupo e sininho em dia: ao vivo (pedido novo, resposta, comentário) e de tempo em tempo
+export function NotifSync() {
   const { session } = useStore()
-  const token = session?.token
-  const me = session?.user.username
   const uid = session?.user.id
   useEffect(() => {
-    if (!PREVIEW_GRUPOS || !token || !me) return
-    const tick = () => api.commentsOnMe(token).then((l) => syncComments(me, Array.isArray(l) ? l : [])).catch(() => {})
-    tick()
-    const id = setInterval(tick, 20000)
+    if (!uid) return
+    const tick = () => { void refreshNotifs(); void refreshGroup() }
+    const id = setInterval(tick, 30000)
     const onVis = () => document.visibilityState === 'visible' && tick()
     document.addEventListener('visibilitychange', onVis)
-    // comentaram numa foto minha: chega na hora no sininho
-    const off = onCommentsLive((_p, owner) => owner === uid && tick())
-    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); off() }
-  }, [token, me, uid])
+    const offG = onGroupsLive((owner, user) => { if (owner === uid || user === uid) tick() })
+    const offC = onCommentsLive((_p, owner) => { if (owner === uid) void refreshNotifs() })
+    return () => { clearInterval(id); document.removeEventListener('visibilitychange', onVis); offG(); offC() }
+  }, [uid])
   return null
 }

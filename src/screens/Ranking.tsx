@@ -1,143 +1,126 @@
 import { GroupPic } from '../components/Groups'
 import { createPortal } from 'react-dom'
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useRef, useState } from 'react'
 import { api, sb } from '../lib/api'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
-import { PREVIEW_PONTOS } from '../lib/preview'
-import type { User } from '../lib/types'
+import type { GroupRank, User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
-import { IconCrown, IconFilter, IconX } from '../components/Icons'
+import { IconCrown } from '../components/Icons'
 import { buzz } from '../lib/haptics'
 import { AnimatePresence, motion } from 'framer-motion'
 import { Empty } from '../components/Empty'
 import { Fire } from '../components/Streak'
-import { PREVIEW_GRUPOS } from '../lib/preview'
 import { openGroups, useMyGroup } from '../lib/groups'
 import { ShareRanking, ShareRankingCard, drawRanking, useRankingImage } from '../components/ShareRanking'
 
+type Scope = 'geral' | 'grupos' | 'grupo'
+// Uma linha do ranking: pessoa ou grupo
+type Row = { id: string; name: string; points: number; me: boolean; sub?: string; pic: (size: number, ring?: boolean) => React.ReactNode; streak?: number; open: () => void }
+
 export function Ranking() {
   const { session, refreshKey, openProfile, tab } = useStore()
+  const group = useMyGroup()
+  const [scope, setScope] = useState<Scope>('geral')
   const [users, setUsers] = useState<User[] | null>(null)
+  const [groups, setGroups] = useState<GroupRank[] | null>(null)
+  const [mine, setMine] = useState<User[] | null>(null)
+  const [sharing, setSharing] = useState(false)
+  const token = session?.token
 
-  useEffect(() => {
+  // Busca os três rankings (geral, entre grupos e dentro do meu grupo)
+  const loadAll = useCallback(() => {
     api.ranking().then(setUsers).catch(() => setUsers((u) => u ?? []))
-  }, [refreshKey, tab])
+    api.rankingGroups().then((g) => setGroups(Array.isArray(g) ? g : [])).catch(() => setGroups((g) => g ?? []))
+    if (token) api.rankingGroup(token).then((m) => setMine(Array.isArray(m) ? m : [])).catch(() => setMine((m) => m ?? []))
+  }, [token])
+  useEffect(() => { loadAll() }, [refreshKey, tab, group?.id, loadAll])
 
   // Ao vivo: o banco avisa a cada voto/foto e o ranking é buscado de novo na hora.
   // Se o aviso falhar, ainda atualiza sozinho a cada 15s enquanto o Ranking está aberto.
+  const loadRef = useRef(loadAll)
+  loadRef.current = loadAll
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined
-    const load = () => { clearTimeout(t); t = setTimeout(() => api.ranking().then(setUsers).catch(() => {}), 250) }
+    const load = () => { clearTimeout(t); t = setTimeout(() => loadRef.current(), 250) }
     const ch = sb.channel('beerrats-ranking').on('broadcast', { event: 'changed' }, load).subscribe()
     const poll = setInterval(() => { if (document.visibilityState === 'visible') load() }, 15000)
     return () => { clearTimeout(t); clearInterval(poll); sb.removeChannel(ch) }
   }, [])
 
-  const [college, setCollege] = useState<string | null>(null)
-  const [picker, setPicker] = useState(false)
-  const [sharing, setSharing] = useState(false)
-  // Só as faculdades que existem no app (de quem já tem conta), da com mais gente pra menos
-  const colleges = useMemo(() => {
-    const c = new Map<string, number>()
-    users?.forEach((u) => u.college && c.set(u.college, (c.get(u.college) ?? 0) + 1))
-    return [...c.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([n, q]) => ({ n, q }))
-  }, [users])
-  useEffect(() => { if (college && !colleges.some((c) => c.n === college)) setCollege(null) }, [colleges, college])
-  // Preview de grupos: Geral ou ranking só do meu grupo (membros de exemplo)
-  const group = useMyGroup()
-  const [scope, setScope] = useState<'geral' | 'grupo'>('geral')
-  // Atalho do perfil: "Xº no ranking" abre direto o ranking do meu grupo
+  // Atalho: abrir o ranking direto num escopo
   useEffect(() => {
     const on = (e: Event) => setScope((e as CustomEvent).detail)
     window.addEventListener('br:ranking-scope', on)
     return () => window.removeEventListener('br:ranking-scope', on)
   }, [])
-  const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
-  const groupUsers = useMemo(() => (users ?? []).filter((u, i) => u.id === session?.user.id || i % 3 === 1).slice(0, 8), [users, session])
-  const shown = PREVIEW_GRUPOS ? (inGroup ? groupUsers : users ?? []) : college ? (users ?? []).filter((u) => u.college === college) : users ?? []
-  const place = PREVIEW_GRUPOS ? (inGroup ? group!.name : null) : college
+  useEffect(() => { if (scope === 'grupo' && !group) setScope('geral') }, [group, scope])
 
-  const filterBtn = PREVIEW_GRUPOS ? (
-            <div className="scope">
-              <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-              <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Entrar num grupo'}</button>
-            </div>
-  ) : colleges.length > 0 && (
-            <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">
-              <IconFilter size={14} />
-              <span>{college ?? 'Faculdade'}</span>
-              {college && <i onClick={(e) => { e.stopPropagation(); setCollege(null) }} aria-label="Tirar filtro"><IconX size={12} /></i>}
-            </button>
-  )
+  const me = session?.user.id
+  const userRow = (u: User): Row => ({
+    id: u.id, name: '@' + u.username, points: u.points, me: u.id === me, streak: u.streak,
+    pic: (size, ring) => <Avatar url={u.avatar_url} name={u.username} size={size} ring={ring} />, open: () => openProfile(u.username),
+  })
+  const groupRow = (g: GroupRank): Row => ({
+    id: g.id, name: g.name, points: g.points, me: g.id === group?.id, sub: `${g.members} ${g.members === 1 ? 'membro' : 'membros'}`,
+    pic: (size) => <span className="rgpic" style={{ width: size, height: size, fontSize: size * 0.5 }}><GroupPic g={g} /></span>,
+    open: () => { if (g.id === group?.id) { buzz(6); setScope('grupo') } else openGroups(g.id) },
+  })
+  const list = scope === 'grupos' ? groups : scope === 'grupo' ? mine : users
+  const rows: Row[] | null = list === null ? null : scope === 'grupos' ? (list as GroupRank[]).map(groupRow) : (list as User[]).map(userRow)
+  const people = scope === 'grupo' ? mine ?? [] : users ?? []
+  const place = scope === 'grupo' && group ? group.name : null
 
-  const rimg = useRankingImage(tab === 'ranking', users, shown, place, session?.user.id)
+  const rimg = useRankingImage(tab === 'ranking' && scope !== 'grupos', users, people, place, me)
 
-  const scopeKey = PREVIEW_GRUPOS ? (inGroup ? 'g' : 'a') : 'all'
-  const podium = shown.slice(0, 3)
-  const rest = shown.slice(3)
+  const podium = (rows ?? []).slice(0, 3)
+  const rest = (rows ?? []).slice(3)
 
   return (
     <div className="screen screen--scroll ranking">
       <header className="ranking__head">
-        {shown.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
+        {scope !== 'grupos' && people.length > 0 && <ShareRankingCard url={rimg?.url} onClick={() => { buzz(8); setSharing(true) }} />}
         <div className="ranking__title">
           <h1>Ranking</h1>
         </div>
-        {PREVIEW_PONTOS && <p className="ranking__pv">PREVIEW · 1 foto = 10 pts</p>}
-        <p>{inGroup ? `Quem bebe mais no ${group!.name} 🍺` : !PREVIEW_GRUPOS && college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
-        {(
-          <>
-            {filterBtn && <div className="ranking__bar">{filterBtn}</div>}
-
-          </>
-        )}
+        <p>{scope === 'grupo' && group ? `Quem bebe mais no ${group.name} 🍺` : scope === 'grupos' ? 'Qual grupo bebe mais 🍻' : 'Quem bebe mais 🍺'}</p>
+        <div className="ranking__bar">
+          <div className="scope scope--3">
+            <button className={scope === 'geral' ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
+            <button className={scope === 'grupos' ? 'is-on' : ''} onClick={() => { buzz(6); setScope('grupos') }}>👥 Grupos</button>
+            <button className={scope === 'grupo' ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>
+              {group ? <><GroupPic g={group} className="scope__pic" /> Meu grupo</> : '👤 Meu grupo'}
+            </button>
+          </div>
+        </div>
       </header>
 
       {createPortal(
         <AnimatePresence>
-          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], shown, place, session?.user.id, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
+          {sharing && rimg && <ShareRanking blob={rimg.blob} url={rimg.url} redraw={(t) => drawRanking(users ?? [], people, place, me, t)} username={session?.user.username} onClose={() => setSharing(false)} />}
         </AnimatePresence>,
         document.querySelector('.app') ?? document.body,
       )}
 
-
-
-      <AnimatePresence>
-        {picker && (
-          <motion.div className="sheet-backdrop" onClick={() => setPicker(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
-              <span className="sheet__grip" />
-              <h3 className="sheet__title">Filtrar por faculdade</h3>
-              <div className="college-filter">
-                {[{ n: null as string | null, q: users?.length ?? 0 }, ...colleges].map((c) => (
-                  <button key={c.n ?? '__all'} className={`college-filter__opt ${college === c.n ? 'is-on' : ''}`} onClick={() => { setCollege(c.n); setPicker(false) }}>
-                    <span>{c.n ?? 'Todas'}</span><small>{c.q}</small>
-                  </button>
-                ))}
-              </div>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
-
-      {users === null ? <Spinner /> : shown.length === 0 ? <Empty title="Ninguém no ranking" text="Posta a primeira foto e assume o topo!" /> : (
+      {rows === null ? <Spinner /> : rows.length === 0 ? (
+        scope === 'grupos' ? <Empty title="Nenhum grupo ainda" text="Cria o primeiro e chama a galera!" /> : <Empty title="Ninguém no ranking" text="Posta a primeira foto e assume o topo!" />
+      ) : (
         <>
           <div className="podium">
             {[1, 0, 2].map((i) => {
-              const u = podium[i]
-              if (!u) return <div key={i} className="podium__col" />
+              const r = podium[i]
+              if (!r) return <div key={i} className="podium__col" />
               return (
-                <motion.div key={`${scopeKey}-${u.id}`} layout="position" transition={enter(i)} initial={PREVIEW_GRUPOS ? { opacity: 0, y: -14 } : false} animate={{ opacity: 1, y: 0 }} role="button" className={`podium__col podium__col--${i + 1}`} onClick={() => openProfile(u.username)}>
+                <motion.div key={`${scope}-${r.id}`} layout="position" transition={enter(i)} initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }} role="button" className={`podium__col podium__col--${i + 1}`} onClick={r.open}>
                   {i === 0 && <span className="podium__crown"><IconCrown size={30} /></span>}
-                  <motion.span className="podium__av" layoutId={`av-${scopeKey}-${u.id}`} transition={MOVE}>
-                    <Avatar url={u.avatar_url} name={u.username} size={i === 0 ? 78 : 62} ring />
+                  <motion.span className="podium__av" layoutId={`av-${scope}-${r.id}`} transition={MOVE}>
+                    {r.pic(i === 0 ? 78 : 62, true)}
                   </motion.span>
-                  <strong>@{u.username} <Fire n={u.streak} /></strong>
+                  <strong>{r.name} {r.streak !== undefined && <Fire n={r.streak} />}</strong>
                   <div className={`podium__base podium__base--${i + 1}`}>
                     <span className="podium__pos">{i + 1}º</span>
-                    <Pts className="podium__pts" n={u.points} suffix=" pts" />
+                    <Pts className="podium__pts" n={r.points} suffix=" pts" />
                   </div>
                 </motion.div>
               )
@@ -146,16 +129,16 @@ export function Ranking() {
 
           {rest.length > 0 && (
             <ol className="rank-list">
-              {rest.map((u, k) => (
-                <motion.li key={`${scopeKey}-${u.id}`} layout="position" transition={enter(k + 3)} initial={PREVIEW_GRUPOS ? { opacity: 0, y: -14 } : false} animate={{ opacity: 1, y: 0 }}
-                  className={`rank-row ${session?.user.id === u.id ? 'is-me' : ''}`} onClick={() => openProfile(u.username)}>
+              {rest.map((r, k) => (
+                <motion.li key={`${scope}-${r.id}`} layout="position" transition={enter(k + 3)} initial={{ opacity: 0, y: -14 }} animate={{ opacity: 1, y: 0 }}
+                  className={`rank-row ${r.me ? 'is-me' : ''}`} onClick={r.open}>
                   <span className="rank-row__pos">{k + 4}º</span>
-                  <motion.span layoutId={`av-${scopeKey}-${u.id}`} transition={MOVE} style={{ display: 'inline-flex' }}><Avatar url={u.avatar_url} name={u.username} size={38} /></motion.span>
+                  <motion.span layoutId={`av-${scope}-${r.id}`} transition={MOVE} style={{ display: 'inline-flex' }}>{r.pic(38)}</motion.span>
                   <div className="rank-row__who">
-                    <strong>@{u.username} <Fire n={u.streak} /></strong>
-                    {u.college && !PREVIEW_GRUPOS && <span>{u.college}</span>}
+                    <strong>{r.name} {r.streak !== undefined && <Fire n={r.streak} />}</strong>
+                    {r.sub && <span>{r.sub}</span>}
                   </div>
-                  <span className="rank-row__pts"><Pts n={u.points} /> <small>pts</small></span>
+                  <span className="rank-row__pts"><Pts n={r.points} /> <small>pts</small></span>
                 </motion.li>
               ))}
             </ol>

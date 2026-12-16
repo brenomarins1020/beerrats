@@ -1098,4 +1098,10 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .izoom__stage { width: min(88vw, 420px); aspect-ratio: 1; touch-action: none; }
 .izoom__stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; user-select: none; -webkit-user-drag: none; will-change: transform; }
 .izoom__hint { position: absolute; bottom: calc(var(--safe-b) + 28px); margin: 0; color: rgba(255, 255, 255, 0.45); font-size: 13px; font-weight: 600; pointer-events: none; }
-.ranking__pv { margin: 4px 0 0 !important; display: inline-block; padding: 4px 10px; border-radius: 999px; background: rgba(242, 179, 61, 0.14); color: var(--amber) !important; font-size: 12px !important; font-weight: 800; }
+.profile__id.is-pv .profile__group.is-static { text-decoration: none; }
+.ginfo__leave { color: #e8766a; margin-top: -4px; }
+.ranking .scope--3 { margin: 8px 0 0; gap: 2px; }
+.scope--3 button { padding: 0 10px; font-size: 13px; max-width: 150px; }
+.rgpic { display: inline-grid; place-items: center; flex: none; border-radius: 28%; overflow: hidden; background: var(--card); border: 1.5px solid rgba(242, 179, 61, 0.55); line-height: 1; }
+.rgpic > span, .rgpic .gpic { display: contents; }
+.rgpic img { width: 100%; height: 100%; object-fit: cover; display: block; }

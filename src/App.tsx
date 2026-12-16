@@ -1,5 +1,5 @@
 import { AnimatePresence, motion } from 'framer-motion'
-import { useState, type ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
 import { useStore, type Tab } from './lib/store'
 import { Toasts } from './components/Toasts'
 import { ConfirmDialog } from './components/ConfirmDialog'
@@ -8,8 +8,8 @@ import { PublishFab } from './components/Publish'
 import { Tour } from './components/Tour'
 import { Announce } from './components/Announce'
 import { StreakFx, StreakSaveAsk } from './components/Streak'
-import { CommentNotifs, GroupJoinedFx, GroupsAnnounce, GroupsSheet, NotifPop } from './components/Groups'
-import { PREVIEW_GRUPOS_NOVO } from './lib/preview'
+import { NotifSync, GroupJoinedFx, GroupsAnnounce, GroupsSheet, NotifPop } from './components/Groups'
+import { openGroups, setGroupsSession } from './lib/groups'
 import { Auth } from './screens/Auth'
 import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
@@ -18,16 +18,13 @@ import { Profile } from './screens/Profile'
 
 export function App() {
   const { session, onboarding } = useStore()
-  // Preview ?preview=gruposnovo: mostra o cadastro do zero (sem criar conta de verdade)
-  const [pv, setPv] = useState<'auth' | 'onb' | null>(PREVIEW_GRUPOS_NOVO ? 'auth' : null)
-  const [pvName, setPvName] = useState('')
+  // Grupos e notificações seguem quem está logado
+  useEffect(() => { setGroupsSession(session?.token ?? '', session?.user.username ?? '') }, [session?.token, session?.user.username])
   return (
     <div className="app">
       <Toasts />
       <ConfirmDialog />
-      {pv === 'auth' ? <Auth preview={(n) => { setPvName(n); setPv('onb') }} />
-        : pv === 'onb' ? <Onboarding pv={{ username: pvName, onDone: () => setPv(null) }} />
-        : !session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
+      {!session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
     </div>
   )
 }
@@ -35,6 +32,14 @@ export function App() {
 // As 3 abas ficam montadas o tempo todo (já carregam em segundo plano): trocar de aba é instantâneo.
 function Main() {
   const { session, tab, viewing } = useStore()
+  // Link de convite (?g=<id do grupo>): abre a tela pra pedir pra entrar nesse grupo
+  useEffect(() => {
+    const g = new URLSearchParams(location.search).get('g')
+    if (!g) return
+    history.replaceState(null, '', location.pathname)
+    const t = setTimeout(() => openGroups(g), 600)
+    return () => clearTimeout(t)
+  }, [])
   if (!session) return null
 
   const pane = (id: Tab, node: ReactNode) =>
@@ -65,7 +70,7 @@ function Main() {
       <GroupsSheet />
       <NotifPop />
       <GroupJoinedFx />
-      <CommentNotifs />
+      <NotifSync />
     </div>
   )
 }

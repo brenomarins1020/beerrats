@@ -7,12 +7,10 @@ import { compressImage } from '../lib/image'
 import { Avatar } from '../components/Avatar'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
-import { FloatField } from '../components/FloatField'
-import { canonicalCollege } from '../lib/colleges'
 import { IconCamera, IconImage } from '../components/Icons'
 import { GroupPicker } from '../components/Groups'
 
-export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void } } = {}) {
+export function Onboarding() {
   const { session, updateUser, setOnboarding, toast } = useStore()
   const [step, setStep] = useState<0 | 1 | 2>(0)
   const [sheet, setSheet] = useState(false)
@@ -22,40 +20,39 @@ export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void
   const [cover, setCover] = useState('amber')
   const [coverFile, setCoverFile] = useState<{ blob: Blob; url: string } | null>(null)
   const coverRef = useRef<HTMLInputElement>(null)
-  const [college, setCollege] = useState('')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  if (!session && !pv) return null
-  const u = pv ? { username: pv.username } : session!.user
+  if (!session) return null
+  const u = session.user
 
-  // Preview de grupos: no lugar da faculdade vem o passo do grupo (nada é salvo de verdade)
-  const finishPv = () => {
-    pv?.onDone()
-    toast(`Bem-vindo, @${u.username} 🍺`, 'quente')
-  }
-
-  const finish = async () => {
-    if (!session) return
-    if (college.trim().length < 2) return setError('Coloca sua faculdade')
+  // Passo 2: salva foto e fundo; depois vem o passo do grupo (no lugar da faculdade)
+  const saveProfile = async () => {
     setError('')
     setSaving(true)
     try {
       const avatar_url = blob ? await uploadImage(blob, 'avatars') : undefined
       const coverValue = cover === 'photo' && coverFile ? await uploadImage(coverFile.blob, 'covers') : cover
-      const user = await api.updateProfile(session.token, { avatar_url, college: canonicalCollege(college), cover: coverValue })
-      updateUser(user)
-      setOnboarding(false)
-      toast(`Bem-vindo, @${user.username} 🍺`, 'quente')
+      updateUser(await api.updateProfile(session.token, { avatar_url, cover: coverValue }))
+      setStep(2)
     } catch (e) {
       setError((e as Error).message)
+    } finally {
       setSaving(false)
     }
+  }
+  // Veio por link de convite (?g=...): já abre o grupo pra pedir pra entrar
+  const invite = new URLSearchParams(location.search).get('g')
+  const finish = () => {
+    localStorage.setItem('br_announce_grupos_' + u.username, '1')
+    if (invite) history.replaceState(null, '', location.pathname)
+    setOnboarding(false)
+    toast(`Bem-vindo, @${u.username} 🍺`, 'quente')
   }
 
   return (
     <div className="onb">
       <div className="onb__dots">
-        {(pv ? [0, 1, 2] : [0, 1]).map((i) => <span key={i} className={step >= i ? 'on' : ''} />)}
+        {[0, 1, 2].map((i) => <span key={i} className={step >= i ? 'on' : ''} />)}
       </div>
 
       <AnimatePresence mode="popLayout" initial={false}>
@@ -73,7 +70,7 @@ export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void
           </motion.section>
         ) : step === 2 ? (
           <motion.section key="s2" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
-            <GroupPicker onDone={finishPv} onSkip={finishPv} skipLabel="Pular por enquanto" />
+            <GroupPicker focusId={invite} onDone={finish} onSkip={finish} skipLabel="Pular por enquanto" />
           </motion.section>
         ) : (
           <motion.section key="s1" className="onb__step" initial={{ opacity: 0, x: 40 }} animate={{ opacity: 1, x: 0 }} exit={{ opacity: 0, x: -40 }} transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}>
@@ -103,11 +100,10 @@ export function Onboarding({ pv }: { pv?: { username: string; onDone: () => void
                 <motion.button key={id} className={`swatch ${cover === id ? 'is-on' : ''}`} style={{ background: COVERS[id] }} onClick={() => setCover(id)} whileTap={{ scale: 0.88 }} aria-label={id} />
               ))}
             </div>
-            {!pv && <FloatField label="Sua faculdade" value={college} onChange={setCollege} maxLength={60} autoCapitalize="words" autoComplete="off" />}
             <p className="auth__error">{error}</p>
             <div className="onb__actions">
-              <button className="btn btn--primary btn--block" onClick={pv ? () => setStep(2) : finish} disabled={saving}>
-                {saving ? <span className="dots"><i /><i /><i /></span> : pv ? 'Continuar' : 'Bora beber 🍺'}
+              <button className="btn btn--primary btn--block" onClick={saveProfile} disabled={saving}>
+                {saving ? <span className="dots"><i /><i /><i /></span> : 'Continuar'}
               </button>
               <button className="btn btn--ghost" onClick={() => setStep(0)} disabled={saving}>Voltar</button>
             </div>

@@ -1,22 +1,31 @@
 import { sb } from './api'
-import { PREVIEW_GRUPOS } from './preview'
 
-// Comentários e curtidas ao vivo (preview): o banco avisa qual foto mudou e quem abriu ela busca de novo.
-type Fn = (postId: string, owner: string | null) => void
-const fns = new Set<Fn>()
-let ch: ReturnType<typeof sb.channel> | null = null
+// Ao vivo: o banco avisa o que mudou (só ids) e quem está vendo busca de novo.
+type Payload = Record<string, string | null | undefined>
+type Fn = (p: Payload) => void
+const subs = new Map<string, { fns: Set<Fn>; ch: ReturnType<typeof sb.channel> }>()
 
-export function onCommentsLive(fn: Fn) {
-  if (!PREVIEW_GRUPOS) return () => {}
-  fns.add(fn)
-  if (!ch) {
-    ch = sb.channel('beerrats-comments').on('broadcast', { event: 'changed' }, (m) => {
-      const p = (m.payload ?? {}) as { post_id?: string; owner?: string | null }
-      if (p.post_id) fns.forEach((f) => f(p.post_id!, p.owner ?? null))
-    }).subscribe()
+function listen(topic: string, fn: Fn) {
+  let s = subs.get(topic)
+  if (!s) {
+    const fns = new Set<Fn>()
+    const ch = sb.channel(topic).on('broadcast', { event: 'changed' }, (m) => fns.forEach((f) => f((m.payload ?? {}) as Payload))).subscribe()
+    s = { fns, ch }
+    subs.set(topic, s)
   }
+  s.fns.add(fn)
   return () => {
-    fns.delete(fn)
-    if (!fns.size && ch) { sb.removeChannel(ch); ch = null }
+    const cur = subs.get(topic)
+    if (!cur) return
+    cur.fns.delete(fn)
+    if (!cur.fns.size) { sb.removeChannel(cur.ch); subs.delete(topic) }
   }
 }
+
+// Comentário ou curtida nova numa foto: (id da foto, id do dono da foto)
+export const onCommentsLive = (fn: (postId: string, owner: string | null) => void) =>
+  listen('beerrats-comments', (p) => p.post_id && fn(p.post_id, p.owner ?? null))
+
+// Pedido de grupo novo / respondido: (dono do grupo, quem pediu)
+export const onGroupsLive = (fn: (owner: string | null, user: string | null) => void) =>
+  listen('beerrats-groups', (p) => fn(p.owner ?? null, p.user ?? null))

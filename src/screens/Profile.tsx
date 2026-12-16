@@ -3,8 +3,6 @@ import { useEffect, useRef, useState } from 'react'
 import { api, uploadImage } from '../lib/api'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
-import { canonicalCollege } from '../lib/colleges'
-import { FloatField } from '../components/FloatField'
 import type { Post, User } from '../lib/types'
 import { COVERS, coverBg, isPhotoCover } from '../lib/covers'
 import { compressImage } from '../lib/image'
@@ -17,26 +15,14 @@ import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
 import { Fire, StreakSaveRow } from '../components/Streak'
 import { GroupPic, NotifBell } from '../components/Groups'
-import { PREVIEW_GRUPOS } from '../lib/preview'
 import { openGroups, useMyGroup, usePendingGroup } from '../lib/groups'
-import { IconBack, IconCamera, IconImage, IconLogout, IconPencil, IconPlus } from '../components/Icons'
+import { IconBack, IconCamera, IconImage, IconLogout, IconPlus } from '../components/Icons'
 
 export function Profile({ username, asOverlay }: { username: string; asOverlay?: boolean }) {
   const group = useMyGroup()
   const pendingGroup = usePendingGroup()
-  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost, bump } = useStore()
+  const { session, refreshKey, openProfile, logout, updateUser, toast, tab, setPostFile, ask, canPost } = useStore()
   const [postSheet, setPostSheet] = useState(false)
-  const [collegeOpen, setCollegeOpen] = useState(false)
-  const [collegeDraft, setCollegeDraft] = useState('')
-  const [collegeBusy, setCollegeBusy] = useState(false)
-  const saveCollege = async () => {
-    const c = canonicalCollege(collegeDraft)
-    if (c.length < 2) return toast('Coloca o nome da faculdade', 'gelada')
-    setCollegeBusy(true)
-    try { await save({ college: c }); bump(); setCollegeOpen(false); toast('Faculdade atualizada 🎓', 'quente') }
-    catch (e) { toast((e as Error).message, 'gelada') }
-    finally { setCollegeBusy(false) }
-  }
   const [data, setData] = useState<{ user: User; posts: Post[] } | null>(null)
   const [error, setError] = useState('')
   const [open, setOpen] = useState<Post | null>(null)
@@ -53,7 +39,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
     api.profile(session?.token ?? null, username).then((d) => { setData(d); setError('') }).catch((e) => setError((e as Error).message))
   }, [username, refreshKey, session?.token, visible])
 
-  const save = async (p: { avatar_url?: string; cover?: string; college?: string }) => {
+  const save = async (p: { avatar_url?: string; cover?: string; }) => {
     if (!session) return
     const u = await api.updateProfile(session.token, p)
     updateUser(u)
@@ -92,7 +78,7 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
   const u = data?.user
   // Preview: tocar na foto de perfil de outra pessoa abre em tela cheia com zoom
   const [zoom, setZoom] = useState(false)
-  const canZoom = PREVIEW_GRUPOS && !mine && !!u?.avatar_url
+  const canZoom = !mine && !!u?.avatar_url
 
   // Notificação de comentário: abre a foto e desce até os comentários
   const [focus, setFocus] = useState(false)
@@ -159,18 +145,14 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             </div>
           </div>
 
-          <div className={`profile__id ${PREVIEW_GRUPOS ? 'is-pv' : ''}`}>
+          <div className="profile__id is-pv">
             <h2>@{u.username} <Fire n={u.streak} /></h2>
-            {PREVIEW_GRUPOS ? (mine && !asOverlay && (
-              <button className="profile__group" onClick={openGroups}>
-                {group ? <><GroupPic g={group} className="profile__gpic" /> {group.name}</> : pendingGroup ? (pendingGroup.accepted ? <>✅ {pendingGroup.name} <small>Aceito! Vê no sino</small></> : <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></>) : <>👥 Entrar num grupo</>}
+            {mine && !asOverlay ? (
+              <button className="profile__group" onClick={() => openGroups()}>
+                {group ? <><GroupPic g={group} className="profile__gpic" /> {group.name}</> : pendingGroup ? <>⏳ {pendingGroup.name} <small>Esperando aceitar</small></> : <>👥 Entrar num grupo</>}
               </button>
-            )) : mine && !asOverlay ? (
-              <button className="profile__college profile__college--edit" onClick={() => { setCollegeDraft(u.college ?? ''); setCollegeOpen(true) }}>
-                🎓 {u.college || 'Adicionar faculdade'} <IconPencil size={13} />
-              </button>
-            ) : u.college && <p className="profile__college">🎓 {u.college}</p>}
-            {PREVIEW_GRUPOS && mine && !asOverlay ? null : <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
+            ) : u.group ? <p className="profile__group is-static"><GroupPic g={u.group} className="profile__gpic" /> {u.group.name}</p> : null}
+            {!(mine && !asOverlay) && <span className="profile__rank">🏆 {u.rank}º no ranking · {fmtPts(u.points)} pts</span>}
             {mine && !asOverlay && <StreakSaveRow />}
             {mine && !asOverlay && (
               <motion.button className="profile__post" onClick={async () => { if (await canPost()) setPostSheet(true) }} whileTap={{ scale: 0.9 }} aria-label="Postar foto">
@@ -208,22 +190,6 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
       <AnimatePresence>{zoom && u?.avatar_url && <ImageZoom key="z" src={u.avatar_url} onClose={() => setZoom(false)} />}
         {open && <PostViewer key={open.id} post={open} focusComments={focus} onClose={() => { setOpen(null); setFocus(false) }} />}</AnimatePresence>
       <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
-      <AnimatePresence>
-        {collegeOpen && (
-          <motion.div className="sheet-backdrop" onClick={() => setCollegeOpen(false)} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
-            <motion.div className="sheet" onClick={(e) => e.stopPropagation()} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 420, damping: 38 }}>
-              <span className="sheet__grip" />
-              <h3 className="sheet__title">Sua faculdade</h3>
-              <form onSubmit={(e) => { e.preventDefault(); saveCollege() }}>
-                <FloatField label="Faculdade" value={collegeDraft} onChange={setCollegeDraft} maxLength={60} autoCapitalize="words" autoComplete="off" autoFocus />
-                <button type="submit" className="btn btn--primary btn--block" style={{ marginTop: 12 }} disabled={collegeBusy}>
-                  {collegeBusy ? <span className="dots"><i /><i /><i /></span> : 'Salvar'}
-                </button>
-              </form>
-            </motion.div>
-          </motion.div>
-        )}
-      </AnimatePresence>
       {mine && !asOverlay && <PhotoSourceSheet open={postSheet} onClose={() => setPostSheet(false)} onFile={setPostFile} cameraOnly />}
       <AnimatePresence>{raw && <AvatarCropper file={raw} onCancel={() => setRaw(null)} onDone={onCropped} />}</AnimatePresence>
       <AnimatePresence>

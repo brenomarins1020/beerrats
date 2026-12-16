@@ -8,7 +8,7 @@ import { buzz } from '../lib/haptics'
 import { BeerLoader } from './BeerLoader'
 import { IconCamera, IconX } from './Icons'
 import { showStreak } from './Streak'
-import { PREVIEW_FOGO, PREVIEW_GRUPOS } from '../lib/preview'
+import { PREVIEW_FOGO } from '../lib/preview'
 import { PostWhere } from './Groups'
 import { useMyGroup } from '../lib/groups'
 
@@ -97,21 +97,12 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
     buzz(15)
     setStage('sending')
     setProgress(0.08)
-    // Preview de grupos: só simula (a foto NÃO é publicada de verdade)
-    if (PREVIEW_GRUPOS) {
-      await new Promise((r) => setTimeout(r, 1300))
-      setProgress(1); setStage('done'); buzz([20, 40, 20])
-      setTimeout(() => {
-        onClose()
-        toast(where === 'grupo' && group ? `Preview: foto iria só pro ${group.emoji} ${group.name}` : 'Preview: foto iria pro Geral', 'quente')
-      }, 1300)
-      return
-    }
     try {
       const blob = await compressImage(file)
       const url = await uploadImage(blob, 'posts')
       const before = session.user.streak ?? 0
-      await api.createPost(session.token, url, caption.trim())
+      const inGroup = where === 'grupo' && !!group
+      await api.createPost(session.token, url, caption.trim(), inGroup ? group!.id : null)
       // Foguinho: pega a sequência nova e, se subiu, mostra a animação contando (por enquanto só na preview)
       const me = PREVIEW_FOGO ? await api.me(session.token).catch(() => null) : null
       if (me) updateUser(me)
@@ -121,7 +112,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
       setTimeout(() => {
         bump()
         openProfile(null)
-        toast('+1 ponto! Foto no ar 🍺', 'quente')
+        toast(inGroup ? `+10 pontos! Foto no ${group!.name} 🍻` : '+10 pontos! Foto no ar 🍺', 'quente')
         onClose()
         if (me && (me.streak ?? 0) > before) setTimeout(() => showStreak(before, me.streak ?? 0), 450)
       }, 1300)
@@ -156,7 +147,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
             </motion.button>
           ))}
         </div>
-        {PREVIEW_GRUPOS && <PostWhere value={where === 'grupo' && !group ? 'geral' : where} onChange={setWhere} />}
+        {<PostWhere value={where === 'grupo' && !group ? 'geral' : where} onChange={setWhere} />}
       </div>
 
       <div className="compose__foot">
@@ -173,7 +164,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
             </motion.div>
             <AnimatePresence mode="wait">
               <motion.p key={stage} className="publishing__text" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }}>
-                {stage === 'done' ? (PREVIEW_GRUPOS && where === 'grupo' && group ? `Postado no ${group.name}! 🍻` : 'Postado! +1 ponto 🍻') : 'Enchendo o copo…'}
+                {stage === 'done' ? (where === 'grupo' && group ? `Postado no ${group.name}! 🍻` : 'Postado! +10 pontos 🍻') : 'Enchendo o copo…'}
               </motion.p>
             </AnimatePresence>
           </motion.div>

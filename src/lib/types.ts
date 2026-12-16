@@ -12,6 +12,7 @@ export type User = {
   rank: number
   streak?: number
   max_streak?: number
+  group?: GroupRef | null
 }
 
 export type Author = Pick<User, 'id' | 'username' | 'college' | 'avatar_url' | 'streak'>
@@ -25,7 +26,8 @@ export type Post = {
   quentes: number
   geladas: number
   my_vote: 'quente' | 'gelada' | null
-  group?: string // preview de grupos: rótulo "só pro grupo"
+  group?: string | null // nome do grupo quando a foto é "só pro grupo"
+  group_id?: string | null
 }
 
 export type Session = { token: string; user: User }
@@ -42,3 +44,11 @@ export type StreakStatus = { streak: number; max_streak: number; lost: number; c
 
 // Comentário que alguém deixou numa foto minha (notificação no sininho)
 export type CommentOnMe = Comment & { post_id: string; image_url: string }
+
+// ===== Grupos =====
+export type GroupRef = { id: string; name: string; photo_url: string | null }
+export type Group = GroupRef & { owner: string; mine: boolean; members: number; pending?: boolean; member?: boolean }
+export type GroupMember = { username: string; avatar_url: string | null; points: number; owner: boolean; me: boolean }
+export type MyGroup = { group: Group | null; members: GroupMember[]; pending: Group | null }
+export type GroupNotif = { id: string; kind: 'request' | 'sent'; at: string; status: 'pending' | 'accepted' | 'declined' | 'withdrawn'; user: string; avatar_url: string | null; group: Group }
+export type GroupRank = GroupRef & { members: number; points: number; posts: number; rank: number }

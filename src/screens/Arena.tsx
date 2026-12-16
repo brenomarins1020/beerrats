@@ -4,8 +4,8 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { onCommentsLive } from '../lib/live'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
-import { PREVIEW_ARENA, PREVIEW_GRUPOS } from '../lib/preview'
-import { openGroups, useMyGroup, type Group } from '../lib/groups'
+import { PREVIEW_ARENA } from '../lib/preview'
+import { openGroups, useMyGroup } from '../lib/groups'
 import { Fire } from '../components/Streak'
 import type { Post, PostComment } from '../lib/types'
 import { buzz } from '../lib/haptics'
@@ -64,17 +64,6 @@ const DEMO_NEW: Post = {
 }
 const isDemo = (id: string) => id.startsWith('demo')
 
-// Preview de grupos: fotos de exemplo que só a galera do grupo vê
-const groupPosts = (g: Group): Post[] => ([
-  ['ratao', 'Esquenta da rep 🍻', '/rat-hero.jpg', 25],
-  ['xoxinha', 'Só a gente sabe 🤫', '/rat-square.jpg', 70],
-  ['leaozinho', 'Rodada por minha conta', '/rat-hero.jpg', 140],
-] as const).map(([u, c, img, min], i) => ({
-  id: `demo-g${i}-${g.code}`, image_url: img, caption: c, created_at: ago(min),
-  author: { id: 'demo-gu' + i, username: u, college: '', avatar_url: null },
-  quentes: 0, geladas: 0, my_vote: null, group: `${g.emoji} ${g.name}`,
-}))
-
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
@@ -84,18 +73,31 @@ export function Arena() {
   const [hasNew, setHasNew] = useState(false)
   const demoNew = useRef(false)
   const [queueAll, setQueue] = useState<Post[] | null>(null)
-  // Preview de grupos: Geral (todo mundo) ou só as fotos do meu grupo
+  // Geral (todo mundo) ou só as fotos do meu grupo
   const group = useMyGroup()
   // Quem tem grupo já abre a Arena no grupo; quando acabam as fotos do grupo, passa pro Geral
   const [scope, setScope] = useState<'geral' | 'grupo'>(group ? 'grupo' : 'geral')
-  const [gq, setGq] = useState<Post[]>(() => (group ? groupPosts(group) : []))
-  useEffect(() => { setGq(group ? groupPosts(group) : []); setScope(group ? 'grupo' : 'geral') }, [group?.code]) // eslint-disable-line react-hooks/exhaustive-deps
-  const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
+  const [gq, setGq] = useState<Post[] | null>(null)
+  const gVoted = useRef(0)
+  const fetchGroup = useCallback(async () => {
+    if (!session || !group) { setGq([]); return }
+    try {
+      const d = await api.arenaGroup(session.token)
+      d.forEach((p) => preload(p.image_url))
+      setGq(d.filter((p) => !voted.current.has(p.id)))
+    } catch { setGq((q) => q ?? []) }
+  }, [session, group?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setGq(null); gVoted.current = 0; setScope(group ? 'grupo' : 'geral'); void fetchGroup() }, [group?.id]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inGroup = scope === 'grupo' && !!group
   useEffect(() => {
-    if (!inGroup || gq.length) return
-    const t = setTimeout(() => { setScope('geral'); toast('Acabaram as fotos do grupo 🍻 Agora é o Geral 🌍', 'quente') }, 450)
+    if (!inGroup || !gq || gq.length) return
+    const t = setTimeout(() => {
+      setScope('geral')
+      if (gVoted.current > 0) toast('Acabaram as fotos do grupo 🍻 Agora é o Geral 🌍', 'quente')
+      gVoted.current = 0
+    }, 450)
     return () => clearTimeout(t)
-  }, [inGroup, gq.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  }, [inGroup, gq]) // eslint-disable-line react-hooks/exhaustive-deps
   const queue = inGroup ? gq : queueAll
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
@@ -182,6 +184,7 @@ export function Arena() {
       setQueue([DEMO_POST])
     }
     fetchMore()
+    if (refreshKey !== refreshKey0.current) void fetchGroup()
   }, [refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (tab === 'arena' && queue && queue.length < 3) fetchMore() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -198,6 +201,7 @@ export function Arena() {
       setQueue(data.filter((d) => !voted.current.has(d.id)))
       if (DEMO && demoNew.current) { demoNew.current = false; setQueue((q) => [DEMO_NEW, ...(q ?? [])]) }
       setHasNew(false)
+      void fetchGroup()
       refreshArenaCount(); refreshComments(); bump()
     } catch (e) {
       await wait
@@ -214,10 +218,10 @@ export function Arena() {
     setExitDir(dir)
     setFx({ id: Date.now(), dir })
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
-    if (inGroup) { setGq((q) => q.slice(1)); return }
-    setQueue((q) => (q ?? []).slice(1))
     setArenaCount((n) => n - 1)
     if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
+    if (inGroup) { gVoted.current++; setGq((q) => (q ?? []).slice(1)); return }
+    setQueue((q) => (q ?? []).slice(1))
     if (queue.length <= 4) fetchMore()
   }
 
@@ -262,7 +266,7 @@ export function Arena() {
   }, [topId, tab, bounceL, bounceR])
 
   return (
-    <div className={`screen arena ${PREVIEW_GRUPOS ? 'arena--scoped' : ''}`} ref={arenaRef}>
+    <div className="screen arena arena--scoped" ref={arenaRef}>
       <header className="arena__head">
         {NEW ? (
           <>
@@ -292,10 +296,10 @@ export function Arena() {
         </span>
       </header>
 
-      {PREVIEW_GRUPOS && (
+      {(
         <div className="scope arena__scope">
           <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
+          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); if (gq && !gq.length) { toast('Sem fotos novas no grupo por enquanto 🍻', 'info'); void fetchGroup(); return } setScope('grupo') }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
         </div>
       )}
 
@@ -364,7 +368,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
         <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
         <div>
           <strong>@{post.author.username} <Fire n={post.author.streak} /></strong>
-          {PREVIEW_GRUPOS ? post.group && <span className="group-tag">só pro {post.group}</span> : post.author.college && <span>{post.author.college}</span>}
+          {post.group ? <span className="group-tag">só pro {post.group}</span> : post.author.college && <span>{post.author.college}</span>}
         </div>
       </div>
       {post.caption && <p>{post.caption}</p>}
