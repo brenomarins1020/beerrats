@@ -1083,3 +1083,6 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .gp__make-pic small { font-size: 11px; font-weight: 700; }
 .gp__make-pic.has-photo { border: 1.5px solid rgba(242, 179, 61, 0.6); }
 .gp__make-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cropper--top { position: absolute; z-index: 600; }
+.cropper__mask--sq { border-radius: 28%; }
+.gcard .gp__hero.gp__hero--done { display: block; }

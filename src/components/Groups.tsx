@@ -1,13 +1,14 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { MOCK_GROUPS, groupPhoto, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { Avatar } from './Avatar'
 import { GroupsDemo } from './GroupsDemo'
+import { AvatarCropper } from './AvatarCropper'
 import { IconBell, IconX } from './Icons'
 
 type Step = 'home' | 'create' | 'join' | 'done'
@@ -15,21 +16,19 @@ type Step = 'home' | 'create' | 'join' | 'done'
 export function GroupPic({ g, className = '' }: { g: { emoji: string; photo?: string }; className?: string }) {
   return g.photo ? <span className={`${className} gpic`}><img src={g.photo} alt="" draggable={false} /></span> : <span className={className}>{g.emoji}</span>
 }
-// Botão que abre a galeria pra escolher a foto do grupo
+// Botão que abre a galeria; depois dá pra ajustar a foto (zoom + arrastar) antes de usar
 function PhotoInput({ onPick, children, className }: { onPick: (url: string) => void; children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLInputElement>(null)
-  const { toast } = useStore()
-  const [busy, setBusy] = useState(false)
-  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const f = e.target.files?.[0]; e.target.value = ''
-    if (!f) return
-    setBusy(true)
-    try { onPick(await groupPhoto(f)); buzz(8) } catch { toast('Não deu pra usar essa foto', 'gelada') } finally { setBusy(false) }
-  }
+  const [raw, setRaw] = useState<File | null>(null)
+  const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setRaw(f) }
+  const app = typeof document !== 'undefined' ? document.querySelector('.app') : null
   return (
     <>
-      <motion.button type="button" className={className} onClick={() => ref.current?.click()} whileTap={{ scale: 0.94 }} disabled={busy}>{children}</motion.button>
+      <motion.button type="button" className={className} onClick={() => ref.current?.click()} whileTap={{ scale: 0.94 }}>{children}</motion.button>
       <input ref={ref} type="file" accept="image/*" hidden onChange={pick} />
+      {app && createPortal(
+        <AnimatePresence>{raw && <AvatarCropper key="gcrop" file={raw} square className="cropper--top" onCancel={() => setRaw(null)}
+          onDone={(_b, preview) => { setRaw(null); buzz(8); onPick(preview) }} />}</AnimatePresence>, app)}
     </>
   )
 }
@@ -64,16 +63,13 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
       <AnimatePresence mode="wait" initial={false}>
         {step === 'home' && (
           <motion.div key="home" className="gp__step" {...slide}>
-            <div className="gp__hero">👥</div>
-            <h2>Seu grupo</h2>
-            <p className="gp__sub">Na hora de postar você escolhe: <b>Geral</b> (todo mundo vê) ou <b>só pro seu grupo</b>.</p>
             <button className="gp__opt" onClick={() => { buzz(8); setStep('join') }}>
               <span className="gp__opt-ic">🔑</span>
-              <span><b>Entrar em um grupo</b><small>Pede pra entrar e o criador aceita</small></span>
+              <span><b>Entrar em um grupo</b></span>
             </button>
             <button className="gp__opt" onClick={() => { buzz(8); setStep('create') }}>
               <span className="gp__opt-ic">➕</span>
-              <span><b>Criar um grupo</b><small>Você aceita quem pedir pra entrar</small></span>
+              <span><b>Criar um grupo</b></span>
             </button>
             {onSkip && <button className="gp__skip" onClick={onSkip}>{skipLabel}</button>}
           </motion.div>
@@ -122,9 +118,8 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
 
         {step === 'done' && made && (
           <motion.div key="done" className="gp__step" {...slide}>
-            <motion.div className="gp__hero" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}><GroupPic g={made} className="gp__hero-pic" /></motion.div>
+            <motion.div className="gp__hero gp__hero--done" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}><GroupPic g={made} className="gp__hero-pic" /></motion.div>
             <h2>{made.name}</h2>
-            <p className="gp__sub">Grupo criado! Chama a galera: eles procuram o nome do grupo e pedem pra entrar. <b>Você aceita</b> quem pode entrar.</p>
             <a className="btn btn--green btn--block" href={invite} target="_blank" rel="noopener noreferrer" onClick={() => buzz(8)}>Convidar no WhatsApp</a>
             <button className="gp__skip gp__skip--strong" onClick={onDone}>Pronto 🍺</button>
           </motion.div>

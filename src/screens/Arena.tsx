@@ -85,10 +85,16 @@ export function Arena() {
   const [queueAll, setQueue] = useState<Post[] | null>(null)
   // Preview de grupos: Geral (todo mundo) ou só as fotos do meu grupo
   const group = useMyGroup()
-  const [scope, setScope] = useState<'geral' | 'grupo'>('geral')
-  const [gq, setGq] = useState<Post[]>([])
-  useEffect(() => { setGq(group ? groupPosts(group) : []); if (!group) setScope('geral') }, [group?.code]) // eslint-disable-line react-hooks/exhaustive-deps
+  // Quem tem grupo já abre a Arena no grupo; quando acabam as fotos do grupo, passa pro Geral
+  const [scope, setScope] = useState<'geral' | 'grupo'>(group ? 'grupo' : 'geral')
+  const [gq, setGq] = useState<Post[]>(() => (group ? groupPosts(group) : []))
+  useEffect(() => { setGq(group ? groupPosts(group) : []); setScope(group ? 'grupo' : 'geral') }, [group?.code]) // eslint-disable-line react-hooks/exhaustive-deps
   const inGroup = PREVIEW_GRUPOS && scope === 'grupo' && !!group
+  useEffect(() => {
+    if (!inGroup || gq.length) return
+    const t = setTimeout(() => { setScope('geral'); toast('Acabaram as fotos do grupo 🍻 Agora é o Geral 🌍', 'quente') }, 450)
+    return () => clearTimeout(t)
+  }, [inGroup, gq.length]) // eslint-disable-line react-hooks/exhaustive-deps
   const queue = inGroup ? gq : queueAll
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)

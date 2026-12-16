@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from 'react'
 type Pt = { x: number; y: number }
 
 // Ajustar a foto de perfil: arrastar para posicionar, pinça/slider para zoom.
-export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel: () => void; onDone: (b: Blob, preview: string) => void }) {
+export function AvatarCropper({ file, onCancel, onDone, square, className = '' }: { file: File; onCancel: () => void; onDone: (b: Blob, preview: string) => void; square?: boolean; className?: string }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [zoom, setZoom] = useState(1)
   const [off, setOff] = useState<Pt>({ x: 0, y: 0 })
@@ -55,8 +55,11 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
     } else if (now.length >= 2 && st.pts.length >= 2) {
       const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
       const z = Math.min(4, Math.max(1, (st.zoom * d(now[0], now[1])) / d(st.pts[0], st.pts[1])))
+      // zoom e arrastar ao mesmo tempo: o meio dos dois dedos também move a foto
+      const mid = (p: Pt[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 })
+      const m0 = mid(st.pts), m1 = mid(now), r = z / st.zoom
       setZoom(z)
-      setOff(clamp(st.off, z))
+      setOff(clamp({ x: st.off.x * r + m1.x - m0.x, y: st.off.y * r + m1.y - m0.y }, z))
     }
   }
   const onZoom = (z: number) => {
@@ -78,7 +81,7 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
   }
 
   return (
-    <motion.div className="cropper" initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
+    <motion.div className={`cropper ${className}`} initial={{ opacity: 0 }} animate={{ opacity: 1 }} exit={{ opacity: 0 }}>
       <header className="cropper__head">
         <button onClick={onCancel}>Cancelar</button>
         <h3>Ajustar foto</h3>
@@ -89,14 +92,14 @@ export function AvatarCropper({ file, onCancel, onDone }: { file: File; onCancel
         {img && (
           <img src={img.src} alt="" draggable={false} style={{ width: dw, height: dh, transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))` }} />
         )}
-        <div className="cropper__mask" style={{ width: S, height: S }} />
+        <div className={`cropper__mask ${square ? 'cropper__mask--sq' : ''}`} style={{ width: S, height: S }} />
       </div>
       <div className="cropper__foot">
         <span>−</span>
         <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => onZoom(+e.target.value)} />
         <span>+</span>
       </div>
-      <p className="cropper__hint">Arraste para posicionar · use dois dedos ou a barra para dar zoom</p>
+      <p className="cropper__hint">Arraste para posicionar · dois dedos dão zoom e movem juntos</p>
     </motion.div>
   )
 }
