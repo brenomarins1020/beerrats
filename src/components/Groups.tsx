@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { GROUP_EMOJIS, MOCK_GROUPS, groupPhoto, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { MOCK_GROUPS, groupPhoto, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
@@ -41,7 +41,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
   const pending = usePendingGroup()
   const [step, setStep] = useState<Step>(start)
   const [name, setName] = useState('')
-  const [emoji, setEmoji] = useState('🍺')
+  const emoji = '🍺' // sem foto, o grupo usa uma 🍺
   const [photo, setPhoto] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const [made, setMade] = useState<Group | null>(null)
@@ -82,17 +82,11 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
         {step === 'create' && (
           <motion.div key="create" className="gp__step" {...slide}>
             <h2>Criar grupo</h2>
-            <div className="gp__preview"><GroupPic g={{ emoji, photo }} className="gp__preview-pic" /><b>{name.trim() || 'Nome do grupo'}</b></div>
-            <div className="gp__photo">
-              <PhotoInput className="gp__photo-btn" onPick={setPhoto}>📷 {photo ? 'Trocar foto' : 'Colocar foto do grupo'}</PhotoInput>
-              {photo && <button className="gp__photo-rm" onClick={() => { buzz(6); setPhoto(undefined) }}>Tirar</button>}
-            </div>
-            <input className="gp__input" placeholder="Nome do grupo" value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setErr('') }} />
-            <p className="gp__label">{photo ? 'Emoji do grupo' : 'Ou escolhe um emoji'}</p>
-            <div className="gp__emojis">
-              {GROUP_EMOJIS.map((e) => (
-                <motion.button key={e} className={`gp__emoji ${emoji === e ? 'is-on' : ''}`} onClick={() => { buzz(6); setEmoji(e) }} whileTap={{ scale: 0.85 }}>{e}</motion.button>
-              ))}
+            <div className="gp__make">
+              <PhotoInput className={`gp__make-pic ${photo ? 'has-photo' : ''}`} onPick={setPhoto}>
+                {photo ? <img src={photo} alt="" draggable={false} /> : <><span>📷</span><small>Foto</small></>}
+              </PhotoInput>
+              <input className="gp__input" placeholder="Nome do grupo" value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setErr('') }} />
             </div>
             <p className="auth__error">{err}</p>
             <button className="btn btn--green btn--block" onClick={create}>Criar grupo</button>

@@ -1075,3 +1075,11 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ginfo__pic { position: relative; padding: 0; border-radius: 16px; }
 .ginfo__pic i { position: absolute; right: -6px; bottom: -6px; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 12px; background: var(--amber); box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4); }
 .scope__pic.gpic { width: 18px; height: 18px; border-radius: 6px; margin-right: 1px; }
+/* Criar grupo: foto à esquerda, nome à direita */
+.gp__make { display: flex; align-items: center; gap: 12px; margin-top: 6px; }
+.gp__make .gp__input { flex: 1; min-width: 0; margin: 0; }
+.gp__make-pic { position: relative; width: 64px; height: 64px; flex: none; border-radius: 20px; padding: 0; overflow: hidden; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px; background: var(--card); border: 1.5px dashed rgba(242, 179, 61, 0.5); color: var(--muted); }
+.gp__make-pic span { font-size: 22px; line-height: 1; }
+.gp__make-pic small { font-size: 11px; font-weight: 700; }
+.gp__make-pic.has-photo { border: 1.5px solid rgba(242, 179, 61, 0.6); }
+.gp__make-pic img { width: 100%; height: 100%; object-fit: cover; display: block; }
