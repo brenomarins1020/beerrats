@@ -63,8 +63,9 @@ export const api = {
   me: (token: string) => rpc<User>('br_me', { p_token: token }),
   updateProfile: (token: string, p: { avatar_url?: string; college?: string; cover?: string }) =>
     rpc<User>('br_update_profile', { p_token: token, p_avatar_url: p.avatar_url ?? null, p_college: p.college ?? null, p_cover: p.cover ?? null }),
-  createPost: (token: string, image_url: string, caption: string, groupId: string | null = null) =>
-    rpc<Post>('br_create_post', { p_token: token, p_image_url: image_url, p_caption: caption, p_group_id: groupId }),
+  // Uma foto só, que pode ir pro Geral e/ou pra um ou mais dos meus grupos
+  createPost: (token: string, image_url: string, caption: string, groupIds: string[] = [], isPublic = true) =>
+    rpc<Post>('br_create_post', { p_token: token, p_image_url: image_url, p_caption: caption, p_group_ids: groupIds, p_public: isPublic }),
   postStatus: (token: string) => rpc<{ can_post: boolean; window: string; next_at: string }>('br_post_status', { p_token: token }),
   postVotes: (token: string, id: string) => rpc<{ username: string; avatar_url: string | null; ponto: boolean; created_at: string }[]>('br_post_votes', { p_token: token, p_post_id: id }),
   postComments: (token: string, id: string) => rpc<PostComment[]>('br_post_comments', { p_token: token, p_post_id: id }),

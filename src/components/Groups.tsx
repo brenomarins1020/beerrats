@@ -537,22 +537,35 @@ export function NavNotifDot({ active }: { active: boolean }) {
   return <motion.span className="ndot ndot--nav" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 300, damping: 26 }}>!</motion.span>
 }
 
-// Escolha de onde postar (na tela de nova foto): Geral ou um dos meus grupos
-export function PostWhere({ value, onChange }: { value: string; onChange: (v: string) => void }) {
+// Escolha de onde postar (na tela de nova foto): meus grupos já vêm marcados; dá pra marcar o Geral junto
+export type Where = { geral: boolean; groups: string[] }
+export function PostWhere({ value, onChange }: { value: Where; onChange: (v: Where) => void }) {
   const groups = useMyGroups()
   const pendings = usePendingGroups()
+  const { toast } = useStore()
+  const count = (value.geral ? 1 : 0) + value.groups.length
+  const toggle = (next: Where) => {
+    if ((next.geral ? 1 : 0) + next.groups.length === 0) { buzz(15); toast('Escolhe pelo menos um lugar pra postar', 'info'); return }
+    buzz(6); onChange(next)
+  }
+  const tick = (on: boolean) => <i className={`pwhere__tick ${on ? 'is-on' : ''}`}>{on ? '✓' : ''}</i>
   return (
     <div className="pwhere">
-      <p className="pwhere__label">Postar em</p>
+      <p className="pwhere__label">Postar em {groups.length > 0 && <small>· pode marcar mais de um</small>}</p>
       <div className="pwhere__opts">
-        <motion.button className={`pwhere__opt ${value === 'geral' ? 'is-on' : ''}`} onClick={() => { buzz(6); onChange('geral') }} whileTap={{ scale: 0.95 }}>
-          <span>🌍</span><b>Geral</b><small>Todo mundo vê</small>
+        {groups.map((g) => {
+          const on = value.groups.includes(g.id)
+          return (
+            <motion.button key={g.id} className={`pwhere__opt ${on ? 'is-on' : ''}`} whileTap={{ scale: 0.95 }}
+              onClick={() => toggle({ ...value, groups: on ? value.groups.filter((x) => x !== g.id) : [...value.groups, g.id] })}>
+              {tick(on)}<GroupPic g={g} className="pwhere__pic" /><b>{g.name}</b><small>Galera do grupo</small>
+            </motion.button>
+          )
+        })}
+        <motion.button className={`pwhere__opt ${value.geral ? 'is-on' : ''}`} whileTap={{ scale: 0.95 }}
+          onClick={() => (groups.length ? toggle({ ...value, geral: !value.geral }) : undefined)}>
+          {groups.length > 0 && tick(value.geral)}<span>🌍</span><b>Geral</b><small>Todo mundo vê</small>
         </motion.button>
-        {groups.map((g) => (
-          <motion.button key={g.id} className={`pwhere__opt ${value === g.id ? 'is-on' : ''}`} onClick={() => { buzz(6); onChange(g.id) }} whileTap={{ scale: 0.95 }}>
-            <GroupPic g={g} className="pwhere__pic" /><b>{g.name}</b><small>Só o grupo vê</small>
-          </motion.button>
-        ))}
         {!groups.length && (pendings[0] ? (
           <div className="pwhere__opt pwhere__opt--add">
             <span>⏳</span><b>{pendings[0].name}</b><small>Esperando aceitar</small>
@@ -563,6 +576,7 @@ export function PostWhere({ value, onChange }: { value: string; onChange: (v: st
           </motion.button>
         ))}
       </div>
+      {count > 1 && <p className="pwhere__note">Uma foto só, em {count} lugares · conta ponto 1 vez</p>}
     </div>
   )
 }

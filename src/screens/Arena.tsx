@@ -82,6 +82,8 @@ export function Arena() {
   const [scope, setScope] = useState<'geral' | 'grupo'>(group ? 'grupo' : 'geral')
   const [gq, setGq] = useState<Post[] | null>(null)
   const gVoted = useRef(0)
+  // escolheu a aba na mão: não troca sozinho pro Geral quando o grupo fica sem fotos
+  const manual = useRef(false)
   const fetchGroup = useCallback(async () => {
     if (!session || !group) { setGq([]); return }
     try {
@@ -93,7 +95,7 @@ export function Arena() {
   useEffect(() => { setGq(null); gVoted.current = 0; setScope(group ? 'grupo' : 'geral'); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
   const inGroup = scope === 'grupo' && !!group
   useEffect(() => {
-    if (!inGroup || !gq || gq.length) return
+    if (!inGroup || !gq || gq.length || manual.current) return
     const t = setTimeout(() => {
       setScope('geral')
       if (gVoted.current > 0) toast('Acabaram as fotos do grupo 🍻 Agora é o Geral 🌍', 'quente')
@@ -301,8 +303,8 @@ export function Arena() {
 
       {(
         <div className="scope arena__scope">
-          <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); if (gq && !gq.length) { toast('Sem fotos novas no grupo por enquanto 🍻', 'info'); void fetchGroup(); return } setScope('grupo') }}>{groups.length > 1 ? '👥 Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
+          <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); manual.current = true; setScope('geral') }}>🌍 Geral</button>
+          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); manual.current = true; if (gq && !gq.length) void fetchGroup(); setScope('grupo') }}>{groups.length > 1 ? '👥 Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
         </div>
       )}
 
@@ -314,11 +316,12 @@ export function Arena() {
           NEW ? (
             <div className="arena__done">
               <img src="/rat-square.jpg" alt="" />
-              <h3>Você zerou o bar 🍻</h3>
-              <p>Já votou em todas as fotos.</p>
+              <h3>{inGroup ? 'Sem fotos no grupo 🍻' : 'Você zerou o bar 🍻'}</h3>
+              <p>{inGroup ? 'Ninguém do grupo postou foto nova. Posta a sua!' : 'Já votou em todas as fotos.'}</p>
               <PostTimer compact />
             </div>
-          ) : <Empty title="Você zerou o bar 🍻" text="Já votou em todas as fotos. Toca no botão Arena aí embaixo e posta a sua!" />
+          ) : inGroup ? <Empty title="Sem fotos no grupo 🍻" text="Ninguém do grupo postou foto nova. Posta a sua!" />
+            : <Empty title="Você zerou o bar 🍻" text="Já votou em todas as fotos. Toca no botão Arena aí embaixo e posta a sua!" />
         ) : (
           <AnimatePresence custom={exitDir} initial={false}>
             {queue.slice(0, 3).reverse().map((p) => (
@@ -371,7 +374,7 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
         <Avatar url={post.author.avatar_url} name={post.author.username} size={34} ring />
         <div>
           <strong>@{post.author.username} <Fire n={post.author.streak} /></strong>
-          {post.group ? <span className="group-tag">só pro {post.group}</span> : post.author.college && <span>{post.author.college}</span>}
+          {post.group && post.public === false ? <span className="group-tag">só pro {post.group}</span> : post.group ? <span className="group-tag group-tag--both">{post.group} + Geral</span> : post.author.college && <span>{post.author.college}</span>}
         </div>
       </div>
       {post.caption && <p>{post.caption}</p>}

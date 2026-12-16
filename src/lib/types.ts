@@ -29,6 +29,8 @@ export type Post = {
   my_vote: 'quente' | 'gelada' | null
   group?: string | null // nome do grupo quando a foto é "só pro grupo"
   group_id?: string | null
+  public?: boolean // também está no Geral
+  groups?: string[] // grupos (que eu conheço) onde a foto foi postada
 }
 
 export type Session = { token: string; user: User }

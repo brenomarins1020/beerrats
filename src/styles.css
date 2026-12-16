@@ -1122,3 +1122,9 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .ranking .scope { max-width: 100%; overflow-x: auto; scrollbar-width: none; }
 .ranking .scope::-webkit-scrollbar { display: none; }
 .ranking .scope button { flex: none; }
+.pwhere__label small { text-transform: none; letter-spacing: 0; font-weight: 600; opacity: 0.8; }
+.pwhere__opt { position: relative; }
+.pwhere__tick { position: absolute; top: 10px; right: 10px; width: 22px; height: 22px; border-radius: 50%; display: grid; place-items: center; font-style: normal; font-size: 13px; font-weight: 900; color: #fff; border: 2px solid var(--line); transition: background 0.15s, border-color 0.15s; }
+.pwhere__tick.is-on { background: var(--quente); border-color: var(--quente); }
+.pwhere__note { margin: 8px 2px 0; font-size: 12.5px; color: var(--muted); }
+.group-tag--both { background: rgba(242, 179, 61, 0.92); color: #2a1606; }

@@ -53,7 +53,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   })
   const [tab, setTab] = useState<Tab>('arena')
   const [postMenu, setPostMenu] = useState(false)
-  const [postFile, setPostFile] = useState<File | null>(null)
+  const [postFile, setPostFile0] = useState<File | null>(null)
   const [arenaCount, setArenaCountState] = useState(0)
   const setArenaCount = useCallback((fn: (n: number) => number) => setArenaCountState((n) => Math.max(0, fn(n))), [])
   const [refreshKey, setRefresh] = useState(0)
@@ -89,6 +89,11 @@ export function StoreProvider({ children }: { children: ReactNode }) {
     setToasts((t) => [...t.slice(-2), { id, text, tone }])
     setTimeout(() => setToasts((t) => t.filter((x) => x.id !== id)), 2600)
   }, [])
+  // Postar: só vale foto tirada agora (foto antiga da galeria é recusada, mesmo se o celular abrir a galeria)
+  const setPostFile = useCallback((f: File | null) => {
+    if (f && Date.now() - f.lastModified > 3 * 60 * 1000) { toast('Só dá pra postar foto tirada na hora 📸', 'gelada'); return }
+    setPostFile0(f)
+  }, [toast])
 
   const logout = useCallback(() => {
     if (session) api.signOut(session.token).catch(() => {})

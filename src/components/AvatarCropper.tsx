@@ -3,7 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 
 type Pt = { x: number; y: number }
 
-// Ajustar a foto de perfil: arrastar para posicionar, pinça/slider para zoom.
+// Ajustar a foto de perfil: arrastar pra posicionar (pra cima, pra baixo, pros lados), pinça/slider pra zoom (aproximar e afastar).
+const ZMIN = 0.5, ZMAX = 4
 export function AvatarCropper({ file, onCancel, onDone, square, className = '' }: { file: File; onCancel: () => void; onDone: (b: Blob, preview: string) => void; square?: boolean; className?: string }) {
   const [img, setImg] = useState<HTMLImageElement | null>(null)
   const [zoom, setZoom] = useState(1)
@@ -28,8 +29,9 @@ export function AvatarCropper({ file, onCancel, onDone, square, className = '' }
   const clamp = (o: Pt, z = zoom): Pt => {
     if (!img) return o
     const kk = base * z
-    const mx = Math.max(0, (img.naturalWidth * kk - S) / 2)
-    const my = Math.max(0, (img.naturalHeight * kk - S) / 2)
+    // foto maior que o círculo: vai até a borda; menor (zoom afastado): anda dentro do círculo
+    const mx = Math.abs(img.naturalWidth * kk - S) / 2
+    const my = Math.abs(img.naturalHeight * kk - S) / 2
     return { x: Math.min(mx, Math.max(-mx, o.x)), y: Math.min(my, Math.max(-my, o.y)) }
   }
 
@@ -54,7 +56,7 @@ export function AvatarCropper({ file, onCancel, onDone, square, className = '' }
       setOff(clamp({ x: st.off.x + now[0].x - st.pts[0].x, y: st.off.y + now[0].y - st.pts[0].y }))
     } else if (now.length >= 2 && st.pts.length >= 2) {
       const d = (a: Pt, b: Pt) => Math.hypot(a.x - b.x, a.y - b.y)
-      const z = Math.min(4, Math.max(1, (st.zoom * d(now[0], now[1])) / d(st.pts[0], st.pts[1])))
+      const z = Math.min(ZMAX, Math.max(ZMIN, (st.zoom * d(now[0], now[1])) / d(st.pts[0], st.pts[1])))
       // zoom e arrastar ao mesmo tempo: o meio dos dois dedos também move a foto
       const mid = (p: Pt[]) => ({ x: (p[0].x + p[1].x) / 2, y: (p[0].y + p[1].y) / 2 })
       const m0 = mid(st.pts), m1 = mid(now), r = z / st.zoom
@@ -73,10 +75,11 @@ export function AvatarCropper({ file, onCancel, onDone, square, className = '' }
     const c = document.createElement('canvas')
     c.width = out
     c.height = out
-    const sw = S / k
-    const sx = img.naturalWidth / 2 + (-S / 2 - off.x) / k
-    const sy = img.naturalHeight / 2 + (-S / 2 - off.y) / k
-    c.getContext('2d')!.drawImage(img, sx, sy, sw, sw, 0, 0, out, out)
+    // desenha do jeito que aparece no círculo (sobra vira fundo escuro quando a foto está afastada)
+    const ctx = c.getContext('2d')!
+    const f = out / S
+    ctx.fillStyle = '#1a120c'; ctx.fillRect(0, 0, out, out)
+    ctx.drawImage(img, out / 2 + (off.x - dw / 2) * f, out / 2 + (off.y - dh / 2) * f, dw * f, dh * f)
     c.toBlob((b) => b && onDone(b, c.toDataURL('image/jpeg', 0.8)), 'image/jpeg', 0.88)
   }
 
@@ -88,7 +91,7 @@ export function AvatarCropper({ file, onCancel, onDone, square, className = '' }
         <button className="cropper__ok" onClick={confirm} disabled={!img}>Usar</button>
       </header>
       <div className="cropper__stage" onPointerDown={down} onPointerMove={move} onPointerUp={up} onPointerCancel={up}
-        onWheel={(e) => onZoom(Math.min(4, Math.max(1, zoom - e.deltaY * 0.002)))}>
+        onWheel={(e) => onZoom(Math.min(ZMAX, Math.max(ZMIN, zoom - e.deltaY * 0.002)))}>
         {img && (
           <img src={img.src} alt="" draggable={false} style={{ width: dw, height: dh, transform: `translate(calc(-50% + ${off.x}px), calc(-50% + ${off.y}px))` }} />
         )}
@@ -96,10 +99,10 @@ export function AvatarCropper({ file, onCancel, onDone, square, className = '' }
       </div>
       <div className="cropper__foot">
         <span>−</span>
-        <input type="range" min={1} max={4} step={0.01} value={zoom} onChange={(e) => onZoom(+e.target.value)} />
+        <input type="range" min={ZMIN} max={ZMAX} step={0.01} value={zoom} onChange={(e) => onZoom(+e.target.value)} />
         <span>+</span>
       </div>
-      <p className="cropper__hint">Arraste para posicionar · dois dedos dão zoom e movem juntos</p>
+      <p className="cropper__hint">Arraste pra mexer a foto · dois dedos aproximam, afastam e movem juntos</p>
     </motion.div>
   )
 }

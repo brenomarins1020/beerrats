@@ -97,7 +97,7 @@ export async function mirrorImage(file: File): Promise<File> {
   ctx.translate(w, 0); ctx.scale(-1, 1)
   ctx.drawImage(bmp, 0, 0, w, h)
   const blob = await new Promise<Blob>((res, rej) => canvas.toBlob((b) => (b ? res(b) : rej()), 'image/jpeg', 0.92))
-  return new File([blob], 'foto.jpg', { type: 'image/jpeg' })
+  return new File([blob], 'foto.jpg', { type: 'image/jpeg', lastModified: file.lastModified })
 }
 
 // Foto tirada na hora: se for selfie, deixa igual ao que apareceu na câmera

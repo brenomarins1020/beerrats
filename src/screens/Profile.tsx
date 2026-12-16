@@ -76,9 +76,9 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
   }
 
   const u = data?.user
-  // Preview: tocar na foto de perfil de outra pessoa abre em tela cheia com zoom
+  // Tocar na foto de perfil (sua ou de outra pessoa) abre em tela cheia com zoom
   const [zoom, setZoom] = useState(false)
-  const canZoom = !mine && !!u?.avatar_url
+  const canZoom = !!u?.avatar_url
 
   // Notificação de comentário: abre a foto e desce até os comentários
   const [focus, setFocus] = useState(false)
@@ -124,6 +124,8 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
             <div className="profile__avatar">
               {canZoom ? (
                 <button className="profile__zoom" onClick={() => setZoom(true)} aria-label="Ver foto"><Avatar url={u.avatar_url} name={u.username} size={92} ring /></button>
+              ) : mine ? (
+                <button className="profile__zoom" onClick={() => setSheet(true)} aria-label="Colocar foto"><Avatar url={u.avatar_url} name={u.username} size={92} ring /></button>
               ) : <Avatar url={u.avatar_url} name={u.username} size={92} ring />}
               {mine && (
                 <button className="profile__cam" onClick={() => setSheet(true)} aria-label="Trocar foto">

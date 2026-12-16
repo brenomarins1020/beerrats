@@ -9,7 +9,7 @@ import { BeerLoader } from './BeerLoader'
 import { IconCamera, IconX } from './Icons'
 import { showStreak } from './Streak'
 import { PREVIEW_FOGO } from '../lib/preview'
-import { PostWhere } from './Groups'
+import { PostWhere, type Where } from './Groups'
 import { useMyGroups } from '../lib/groups'
 
 const SUGGESTIONS = ['Saideira 🍻', 'Só mais uma', 'Hoje tem!', 'Open bar 🎉', 'Rato de bar 🐀', 'Bem gelada 🧊']
@@ -80,8 +80,12 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
   const [stage, setStage] = useState<'edit' | 'sending' | 'done'>('edit')
   const [progress, setProgress] = useState(0)
   const groups = useMyGroups()
-  const [where, setWhere] = useState<string>('geral')
-  const group = groups.find((g) => g.id === where) ?? null
+  // meus grupos já vêm marcados; quem não tem grupo posta no Geral
+  const [pick, setPick] = useState<Where | null>(null)
+  const where: Where = pick ?? { geral: groups.length === 0, groups: groups.map((g) => g.id) }
+  const chosen = groups.filter((g) => where.groups.includes(g.id))
+  const isPublic = where.geral || chosen.length === 0
+  const placeTxt = [...chosen.map((g) => g.name), ...(isPublic && chosen.length ? ['Geral'] : [])].join(' + ')
   const preview = useRef(URL.createObjectURL(file)).current
 
   useEffect(() => () => URL.revokeObjectURL(preview), [preview])
@@ -102,8 +106,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
       const blob = await compressImage(file)
       const url = await uploadImage(blob, 'posts')
       const before = session.user.streak ?? 0
-      const inGroup = !!group
-      await api.createPost(session.token, url, caption.trim(), inGroup ? group!.id : null)
+      await api.createPost(session.token, url, caption.trim(), chosen.map((g) => g.id), isPublic)
       // Foguinho: pega a sequência nova e, se subiu, mostra a animação contando (por enquanto só na preview)
       const me = PREVIEW_FOGO ? await api.me(session.token).catch(() => null) : null
       if (me) updateUser(me)
@@ -113,7 +116,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
       setTimeout(() => {
         bump()
         openProfile(null)
-        toast(inGroup ? `+10 pontos! Foto no ${group!.name} 🍻` : '+10 pontos! Foto no ar 🍺', 'quente')
+        toast(chosen.length ? `+10 pontos! Foto no ${placeTxt} 🍻` : '+10 pontos! Foto no ar 🍺', 'quente')
         onClose()
         if (me && (me.streak ?? 0) > before) setTimeout(() => showStreak(before, me.streak ?? 0), 450)
       }, 1300)
@@ -148,7 +151,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
             </motion.button>
           ))}
         </div>
-        {<PostWhere value={group ? where : 'geral'} onChange={setWhere} />}
+        <PostWhere value={where} onChange={setPick} />
       </div>
 
       <div className="compose__foot">
@@ -165,7 +168,7 @@ function Compose({ file, onClose }: { file: File; onClose: () => void }) {
             </motion.div>
             <AnimatePresence mode="wait">
               <motion.p key={stage} className="publishing__text" initial={{ y: 10, opacity: 0 }} animate={{ y: 0, opacity: 1 }} exit={{ y: -10, opacity: 0 }}>
-                {stage === 'done' ? (group ? `Postado no ${group.name}! 🍻` : 'Postado! +10 pontos 🍻') : 'Enchendo o copo…'}
+                {stage === 'done' ? (chosen.length ? `Postado no ${placeTxt}! 🍻` : 'Postado! +10 pontos 🍻') : 'Enchendo o copo…'}
               </motion.p>
             </AnimatePresence>
           </motion.div>
