@@ -1151,3 +1151,8 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .cam__still { object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 0.22s ease; }
 .cam__still.is-on { opacity: 1; transition: none; }
 .cam__still.is-mirror { transform: scaleX(-1); }
+.camtest { min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 12px; padding: 24px; text-align: center; }
+.camtest__t { font-size: 20px; font-weight: 800; }
+.camtest__s { opacity: 0.6; font-size: 14px; }
+.camtest__img { width: 100%; max-height: 55dvh; object-fit: contain; border-radius: 16px; background: #000; }
+.camtest__back { opacity: 0.6; font-size: 14px; }

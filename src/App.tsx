@@ -15,6 +15,7 @@ import { Onboarding } from './screens/Onboarding'
 import { Arena } from './screens/Arena'
 import { Ranking } from './screens/Ranking'
 import { Profile } from './screens/Profile'
+import { CamTest, isCamTest } from './components/CamTest'
 
 export function App() {
   const { session, onboarding } = useStore()
@@ -24,7 +25,7 @@ export function App() {
     <div className="app">
       <Toasts />
       <ConfirmDialog />
-      {!session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
+      {isCamTest() ? <CamTest /> : !session ? <Auth /> : onboarding ? <Onboarding /> : <Main />}
     </div>
   )
 }
