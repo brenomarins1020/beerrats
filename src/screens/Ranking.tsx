@@ -1,3 +1,4 @@
+import { GroupPic } from '../components/Groups'
 import { createPortal } from 'react-dom'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, sb } from '../lib/api'
@@ -60,7 +61,7 @@ export function Ranking() {
   const filterBtn = PREVIEW_GRUPOS ? (
             <div className="scope">
               <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-              <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? `${group.emoji} ${group.name}` : '👥 Entrar num grupo'}</button>
+              <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Entrar num grupo'}</button>
             </div>
   ) : colleges.length > 0 && (
             <button className={`filter-btn ${college ? 'is-on' : ''}`} onClick={() => setPicker(true)} aria-label="Filtrar por faculdade">

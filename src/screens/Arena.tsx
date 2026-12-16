@@ -1,3 +1,4 @@
+import { GroupPic } from '../components/Groups'
 import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { api } from '../lib/api'
@@ -277,7 +278,7 @@ export function Arena() {
       {PREVIEW_GRUPOS && (
         <div className="scope arena__scope">
           <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); setScope('geral') }}>🌍 Geral</button>
-          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? `${group.emoji} ${group.name}` : '👥 Grupo'}</button>
+          <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (group) setScope('grupo'); else openGroups() }}>{group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
         </div>
       )}
 

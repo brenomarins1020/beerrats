@@ -1,7 +1,7 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { GROUP_EMOJIS, MOCK_GROUPS, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
+import { GROUP_EMOJIS, MOCK_GROUPS, groupPhoto, answerRequest, cancelRequest, markNotifsRead, newCode, openGroups, requestJoin, setMyGroup, simulateRequest,
   useMyGroup, useNotifs, usePendingGroup, type Group, type Notif } from '../lib/groups'
 import { PREVIEW_GRUPOS, PREVIEW_GRUPOS_NOVO } from '../lib/preview'
 import { useStore } from '../lib/store'
@@ -14,6 +14,29 @@ type Step = 'home' | 'create' | 'join' | 'done'
 // Quantos grupos já existem, arredondado pra baixo num número "redondo": 4→3, 5→5, 6→5, 10→10, 13→10
 const STEPS_N = [1, 2, 3, 5, 10, 20, 30, 50, 100, 200, 300, 500, 1000]
 const roundCount = (n: number) => STEPS_N.filter((x) => x <= n).pop() ?? n
+// Foto do grupo (ou o emoji, se não tiver foto)
+export function GroupPic({ g, className = '' }: { g: { emoji: string; photo?: string }; className?: string }) {
+  return g.photo ? <span className={`${className} gpic`}><img src={g.photo} alt="" draggable={false} /></span> : <span className={className}>{g.emoji}</span>
+}
+// Botão que abre a galeria pra escolher a foto do grupo
+function PhotoInput({ onPick, children, className }: { onPick: (url: string) => void; children: React.ReactNode; className?: string }) {
+  const ref = useRef<HTMLInputElement>(null)
+  const { toast } = useStore()
+  const [busy, setBusy] = useState(false)
+  const pick = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const f = e.target.files?.[0]; e.target.value = ''
+    if (!f) return
+    setBusy(true)
+    try { onPick(await groupPhoto(f)); buzz(8) } catch { toast('Não deu pra usar essa foto', 'gelada') } finally { setBusy(false) }
+  }
+  return (
+    <>
+      <motion.button type="button" className={className} onClick={() => ref.current?.click()} whileTap={{ scale: 0.94 }} disabled={busy}>{children}</motion.button>
+      <input ref={ref} type="file" accept="image/*" hidden onChange={pick} />
+    </>
+  )
+}
+
 const slide = { initial: { opacity: 0, x: 18 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -18 }, transition: { duration: 0.28, ease: [0.25, 1, 0.5, 1] } }
 
 // Criar ou pedir pra entrar num grupo. Usado no cadastro (inline) e no app (tela cheia).
@@ -22,6 +45,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
   const [step, setStep] = useState<Step>(start)
   const [name, setName] = useState('')
   const [emoji, setEmoji] = useState('🍺')
+  const [photo, setPhoto] = useState<string | undefined>()
   const [q, setQ] = useState('')
   const [made, setMade] = useState<Group | null>(null)
   const [err, setErr] = useState('')
@@ -29,7 +53,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
   const create = () => {
     if (name.trim().length < 3) return setErr('O nome precisa de pelo menos 3 letras')
     buzz([10, 30, 10])
-    const g: Group = { id: 'new', name: name.trim(), emoji, code: newCode(name), members: 1, owner: 'você', mine: true }
+    const g: Group = { id: 'new', name: name.trim(), emoji, photo, code: newCode(name), members: 1, owner: 'você', mine: true }
     setMade(g); setMyGroup(g); setStep('done'); simulateRequest()
   }
   // Pedir pra entrar: o pedido vai pro sininho do perfil e aparece um aviso pequeno no canto
@@ -62,9 +86,13 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
         {step === 'create' && (
           <motion.div key="create" className="gp__step" {...slide}>
             <h2>Criar grupo</h2>
-            <div className="gp__preview"><span>{emoji}</span><b>{name.trim() || 'Nome do grupo'}</b></div>
+            <div className="gp__preview"><GroupPic g={{ emoji, photo }} className="gp__preview-pic" /><b>{name.trim() || 'Nome do grupo'}</b></div>
+            <div className="gp__photo">
+              <PhotoInput className="gp__photo-btn" onPick={setPhoto}>📷 {photo ? 'Trocar foto' : 'Colocar foto do grupo'}</PhotoInput>
+              {photo && <button className="gp__photo-rm" onClick={() => { buzz(6); setPhoto(undefined) }}>Tirar</button>}
+            </div>
             <input className="gp__input" placeholder="Nome do grupo" value={name} maxLength={24} onChange={(e) => { setName(e.target.value); setErr('') }} />
-            <p className="gp__label">Escolhe um emoji</p>
+            <p className="gp__label">{photo ? 'Emoji do grupo' : 'Ou escolhe um emoji'}</p>
             <div className="gp__emojis">
               {GROUP_EMOJIS.map((e) => (
                 <motion.button key={e} className={`gp__emoji ${emoji === e ? 'is-on' : ''}`} onClick={() => { buzz(6); setEmoji(e) }} whileTap={{ scale: 0.85 }}>{e}</motion.button>
@@ -87,7 +115,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
                 return (
                   <motion.div key={g.id} className="gp__row" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.05 + i * 0.04, duration: 0.3, ease: [0.25, 1, 0.5, 1] }}>
                     <div className="gp__row-main">
-                      <span className="gp__row-ic">{g.emoji}</span>
+                      <GroupPic g={g} className="gp__row-ic" />
                       <span className="gp__row-txt"><b>{g.name}</b><small>{g.members} membros · criado por @{g.owner}</small></span>
                       {wait ? <span className="gp__wait">⏳ Pedido enviado</span>
                         : <motion.button className="gp__join" onClick={() => ask(g)} whileTap={{ scale: 0.9 }}>Pedir pra entrar</motion.button>}
@@ -104,7 +132,7 @@ export function GroupPicker({ onDone, onSkip, skipLabel = 'Agora não', start = 
 
         {step === 'done' && made && (
           <motion.div key="done" className="gp__step" {...slide}>
-            <motion.div className="gp__hero" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}>{made.emoji}</motion.div>
+            <motion.div className="gp__hero" initial={{ scale: 0 }} animate={{ scale: 1 }} transition={{ type: 'spring', stiffness: 400, damping: 14 }}><GroupPic g={made} className="gp__hero-pic" /></motion.div>
             <h2>{made.name}</h2>
             <p className="gp__sub">Grupo criado! Chama a galera: eles procuram o nome do grupo e pedem pra entrar. <b>Você aceita</b> quem pode entrar.</p>
             <a className="btn btn--green btn--block" href={invite} target="_blank" rel="noopener noreferrer" onClick={() => buzz(8)}>Convidar no WhatsApp</a>
@@ -240,8 +268,12 @@ function GroupInfo({ group: g, onChange }: { group: Group; onChange: () => void 
   return (
     <div className="gjoin__in gmem ginfo">
       <div className="gmem__head">
-        <span className="gmem__emoji">{g.emoji}</span>
-        <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
+        {g.mine ? (
+          <PhotoInput className="ginfo__pic" onPick={(url) => { setMyGroup({ ...g, photo: url }); toast('Foto do grupo atualizada 📸', 'quente') }}>
+            <GroupPic g={g} className="gmem__emoji" /><i>📷</i>
+          </PhotoInput>
+        ) : <GroupPic g={g} className="gmem__emoji" />}
+        <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? "membro" : "membros"}</small></div>
       </div>
       <MemberList group={g} />
       <motion.div className="ginfo__share" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}>
@@ -267,7 +299,7 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
                 <motion.i initial={{ scaleY: 0, opacity: 1 }} animate={{ scaleY: [0, 1, 1], opacity: [1, 1, 0] }} transition={{ delay: 0.25, duration: 0.8 }} />
               </span>
             ))}
-            <motion.span className="gjoin__emoji" initial={{ scale: 0, rotate: -30 }} animate={{ scale: [0, 1.3, 1], rotate: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}>{g.emoji}</motion.span>
+            <motion.span className="gjoin__emoji" initial={{ scale: 0, rotate: -30 }} animate={{ scale: [0, 1.3, 1], rotate: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }}><GroupPic g={g} className="gjoin__pic" /></motion.span>
           </div>
           <motion.p className="gjoin__ok" initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.4 }}>✅ Pedido aceito!</motion.p>
           <motion.h2 initial={{ y: 14, opacity: 0 }} animate={{ y: 0, opacity: 1 }} transition={{ delay: 0.5 }}>Você tá no grupo</motion.h2>
@@ -278,8 +310,8 @@ export function JoinedFlow({ group: g, onClose }: { group: Group; onClose: () =>
       ) : (
         <motion.div key="list" className="gjoin__in gmem" initial={{ opacity: 0, x: 30 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease: [0.22, 1, 0.36, 1] }}>
           <div className="gmem__head">
-            <span className="gmem__emoji">{g.emoji}</span>
-            <div><h2>{g.name}</h2><small>{g.members} membros</small></div>
+            <GroupPic g={g} className="gmem__emoji" />
+            <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? "membro" : "membros"}</small></div>
           </div>
           <MemberList group={g} />
           <motion.button className="btn btn--green btn--block" initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.75 }} whileTap={{ scale: 0.96 }}
@@ -512,7 +544,7 @@ export function PostWhere({ value, onChange }: { value: 'geral' | 'grupo'; onCha
         </motion.button>
         {g ? (
           <motion.button className={`pwhere__opt ${value === 'grupo' ? 'is-on' : ''}`} onClick={() => { buzz(6); onChange('grupo') }} whileTap={{ scale: 0.95 }}>
-            <span>{g.emoji}</span><b>{g.name}</b><small>Só o grupo vê</small>
+            <GroupPic g={g} className="pwhere__pic" /><b>{g.name}</b><small>Só o grupo vê</small>
           </motion.button>
         ) : pending ? (
           <div className="pwhere__opt pwhere__opt--add">

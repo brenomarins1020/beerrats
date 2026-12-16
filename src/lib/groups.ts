@@ -3,10 +3,10 @@ import { PREVIEW_GRUPOS } from './preview'
 
 // Grupos — por enquanto só na preview: tudo fica salvo só neste aparelho (nada vai pro servidor).
 // Entrar num grupo = pedir pra entrar; o criador do grupo precisa aceitar.
-export type Group = { id: string; name: string; emoji: string; code: string; members: number; owner: string; mine?: boolean; pending?: boolean; accepted?: boolean }
+export type Group = { id: string; name: string; emoji: string; photo?: string; code: string; members: number; owner: string; mine?: boolean; pending?: boolean; accepted?: boolean }
 
 export const MOCK_GROUPS: Group[] = [
-  { id: 'g1', name: 'Rep Kzona', emoji: '🐀', code: 'KZN482', members: 12, owner: 'ratao' },
+  { id: 'g1', name: 'Rep Kzona', emoji: '🐀', photo: '/rat-square.jpg', code: 'KZN482', members: 12, owner: 'ratao' },
   { id: 'g2', name: 'Atlética Unicamp', emoji: '🍻', code: 'ATL190', members: 48, owner: 'leaozinho' },
   { id: 'g3', name: 'Turma da Sexta', emoji: '🔥', code: 'SXT777', members: 9, owner: 'xoxinha' },
   { id: 'g4', name: 'Insper 2027', emoji: '🎓', code: 'INS027', members: 23, owner: 'guiserrano' },
@@ -117,4 +117,11 @@ export function answerRequest(id: string, accept: boolean) {
     if (g) setMyGroup({ ...g, members: g.members + 1 })
     if (g && n) notifPop(`@${n.user} já entrou no ${g.emoji} ${g.name} 🍻`, '✅')
   }
+}
+
+// Foto do grupo (preview): reduz pra 320px e guarda como data URL
+export async function groupPhoto(f: File): Promise<string> {
+  const { compressImage } = await import('./image')
+  const blob = await compressImage(f, 320, 0.8)
+  return new Promise((res, rej) => { const r = new FileReader(); r.onload = () => res(r.result as string); r.onerror = rej; r.readAsDataURL(blob) })
 }
