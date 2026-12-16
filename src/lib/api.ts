@@ -1,4 +1,5 @@
 import { createClient } from '@supabase/supabase-js'
+import { PREVIEW_PONTOS } from './preview'
 import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
 import type { Comment, CommentOnMe, Post, PostComment, Session, StreakStatus, User } from './types'
 
@@ -72,7 +73,7 @@ export const api = {
   arenaCount: (token: string) => rpc<number>('br_arena_count', { p_token: token }),
   streakStatus: (token: string) => rpc<StreakStatus>('br_streak_status', { p_token: token }),
   saveStreak: (token: string) => rpc<StreakStatus>('br_save_streak', { p_token: token }),
-  ranking: () => rpc<User[]>('br_ranking', { p_limit: 200 }),
+  ranking: () => rpc<User[]>(PREVIEW_PONTOS ? 'br_ranking_v2' : 'br_ranking', { p_limit: 200 }),
   profile: (token: string | null, username: string) =>
     rpc<{ user: User; posts: Post[] }>('br_profile', { p_token: token, p_username: username }),
 }

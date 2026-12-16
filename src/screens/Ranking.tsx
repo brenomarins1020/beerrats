@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { api, sb } from '../lib/api'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
+import { PREVIEW_PONTOS } from '../lib/preview'
 import type { User } from '../lib/types'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
@@ -84,6 +85,7 @@ export function Ranking() {
         <div className="ranking__title">
           <h1>Ranking</h1>
         </div>
+        {PREVIEW_PONTOS && <p className="ranking__pv">PREVIEW · 1 foto = 10 pts</p>}
         <p>{inGroup ? `Quem bebe mais no ${group!.name} 🍺` : !PREVIEW_GRUPOS && college ? `Quem bebe mais na ${college} 🍺` : 'Quem bebe mais 🍺'}</p>
         {(
           <>
