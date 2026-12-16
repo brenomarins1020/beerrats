@@ -11,6 +11,7 @@ import { compressImage } from '../lib/image'
 import { Avatar } from '../components/Avatar'
 import { Spinner } from '../components/BeerLoader'
 import { PostViewer } from '../components/PostViewer'
+import { ImageZoom } from '../components/ImageZoom'
 import { PhotoSourceSheet } from '../components/PhotoSourceSheet'
 import { AvatarCropper } from '../components/AvatarCropper'
 import { SLOTS } from '../components/PostTimer'
@@ -89,6 +90,9 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
   }
 
   const u = data?.user
+  // Preview: tocar na foto de perfil de outra pessoa abre em tela cheia com zoom
+  const [zoom, setZoom] = useState(false)
+  const canZoom = PREVIEW_GRUPOS && !mine && !!u?.avatar_url
 
   // Notificação de comentário: abre a foto e desce até os comentários
   const [focus, setFocus] = useState(false)
@@ -132,7 +136,9 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
         <>
           <div className="profile__top">
             <div className="profile__avatar">
-              <Avatar url={u.avatar_url} name={u.username} size={92} ring />
+              {canZoom ? (
+                <button className="profile__zoom" onClick={() => setZoom(true)} aria-label="Ver foto"><Avatar url={u.avatar_url} name={u.username} size={92} ring /></button>
+              ) : <Avatar url={u.avatar_url} name={u.username} size={92} ring />}
               {mine && (
                 <button className="profile__cam" onClick={() => setSheet(true)} aria-label="Trocar foto">
                   {busy ? <span className="dots dots--sm"><i /><i /><i /></span> : <IconCamera size={15} />}
@@ -199,7 +205,8 @@ export function Profile({ username, asOverlay }: { username: string; asOverlay?:
         </>
       )}
 
-      <AnimatePresence>{open && <PostViewer key={open.id} post={open} focusComments={focus} onClose={() => { setOpen(null); setFocus(false) }} />}</AnimatePresence>
+      <AnimatePresence>{zoom && u?.avatar_url && <ImageZoom key="z" src={u.avatar_url} onClose={() => setZoom(false)} />}
+        {open && <PostViewer key={open.id} post={open} focusComments={focus} onClose={() => { setOpen(null); setFocus(false) }} />}</AnimatePresence>
       <PhotoSourceSheet open={sheet} onClose={() => setSheet(false)} onFile={setRaw} selfie />
       <AnimatePresence>
         {collegeOpen && (

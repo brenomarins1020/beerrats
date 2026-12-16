@@ -1091,3 +1091,10 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .nitem--tap:active { background: rgba(255, 255, 255, 0.04); }
 .nitem__quote { color: var(--muted); }
 .nitem__thumb { width: 42px; height: 42px; flex: none; border-radius: 10px; object-fit: cover; }
+/* Foto de perfil em tela cheia com zoom (preview) */
+.profile__zoom { padding: 0; border-radius: 50%; display: block; }
+.izoom { position: absolute; inset: 0; z-index: 700; background: rgba(6, 4, 2, 0.96); display: flex; flex-direction: column; align-items: center; justify-content: center; touch-action: none; }
+.izoom__x { position: absolute; top: calc(var(--safe-t) + 14px); right: 16px; z-index: 2; }
+.izoom__stage { width: min(88vw, 420px); aspect-ratio: 1; touch-action: none; }
+.izoom__stage img { width: 100%; height: 100%; object-fit: cover; border-radius: 50%; display: block; user-select: none; -webkit-user-drag: none; will-change: transform; }
+.izoom__hint { position: absolute; bottom: calc(var(--safe-b) + 28px); margin: 0; color: rgba(255, 255, 255, 0.45); font-size: 13px; font-weight: 600; pointer-events: none; }
