@@ -71,6 +71,9 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
   const [facing, setFacing] = useState<Facing>(initial)
   const [state, setState] = useState<'loading' | 'ready' | 'error'>('loading')
   const [snap, setSnap] = useState(0)
+  // último quadro congelado enquanto troca de lente/câmera (pra tela não ficar preta)
+  const still = useRef<HTMLCanvasElement>(null)
+  const [frozen, setFrozen] = useState<false | 'mirror' | 'plain'>(false)
   // 0.5x: ou é outra câmera (ultra-angular) ou o próprio zoom da câmera vai abaixo de 1
   const [half, setHalf] = useState(false)
   const [ultraId, setUltraId] = useState<string | null>(null)
@@ -97,7 +100,7 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
   const vw0 = Math.min(box.w, (box.h * fw) / fh)
   const vsize = box.w ? { width: vw0, height: (vw0 * fh) / fw } : { width: '100%', aspectRatio: `${fw} / ${fh}` }
 
-  useEffect(() => { if (open) { setFacing(initial); setHalf(false) } }, [open, initial])
+  useEffect(() => { if (open) { setFacing(initial); setHalf(false) } else setFrozen(false) }, [open, initial])
 
   const useUltra = half && back && !!ultraId
   useEffect(() => {
@@ -117,6 +120,11 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
         v.srcObject = s
         await v.play().catch(() => {})
         setState('ready')
+        // só tira o quadro congelado quando a câmera nova já mostrou imagem
+        const thaw = () => { if (!dead) setFrozen(false) }
+        const rvfc = (v as HTMLVideoElement & { requestVideoFrameCallback?: (cb: () => void) => number }).requestVideoFrameCallback
+        if (rvfc) rvfc.call(v, () => setTimeout(thaw, 60))
+        else setTimeout(thaw, 180)
         // procura a lente 0.5x (os nomes só aparecem depois de liberar a câmera)
         if (facing === 'environment') {
           const track = s.getVideoTracks()[0]
@@ -130,12 +138,20 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
       } catch {
         if (dead) return
         if (useUltra) { setHalf(false); setUltraId(null); return } // a lente não abriu: volta pra 1x
+        setFrozen(false)
         setState('error')
       }
     }
     start()
     return () => {
       dead = true
+      // congela o quadro atual antes de desligar a câmera
+      const v = video.current, c = still.current
+      if (open && v && c && v.videoWidth && stream.current) {
+        c.width = v.videoWidth; c.height = v.videoHeight
+        c.getContext('2d')?.drawImage(v, 0, 0)
+        setFrozen(v.classList.contains('is-mirror') ? 'mirror' : 'plain')
+      }
       stream.current?.getTracks().forEach((t) => t.stop())
       stream.current = null
     }
@@ -186,7 +202,8 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
         <motion.div className={`cam ${land ? 'cam--land' : ''}`} initial={{ y: '100%' }} animate={{ y: 0 }} exit={{ y: '100%' }} transition={{ type: 'spring', stiffness: 380, damping: 38 }}>
           <div className="cam__frame" ref={frame}>
             <video ref={video} playsInline muted autoPlay className={facing === 'user' ? 'is-mirror' : ''} style={vsize} />
-            {canHalf && state === 'ready' && (
+            <canvas ref={still} className={`cam__still ${frozen ? 'is-on' : ''} ${frozen === 'mirror' ? 'is-mirror' : ''}`} style={vsize} />
+            {canHalf && state !== 'error' && (
               <div className="cam__lens">
                 <motion.button animate={spin} transition={spinT} className={half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(true) }}>{half ? '0.5×' : '.5'}</motion.button>
                 <motion.button animate={spin} transition={spinT} className={!half ? 'is-on' : ''} onClick={() => { buzz(6); setHalf(false) }}>{!half ? '1×' : '1'}</motion.button>
@@ -205,7 +222,7 @@ export function Camera({ open, facing: initial, onClose, onCapture, onNative }: 
           </div>
           <div className="cam__bar">
             <motion.button animate={spin} transition={spinT} className="cam__side" onClick={onClose} aria-label="Fechar"><IconX size={24} /></motion.button>
-            <motion.button className="cam__shutter" onClick={shoot} whileTap={{ scale: 0.88 }} disabled={state !== 'ready'} aria-label="Tirar foto" />
+            <motion.button className="cam__shutter" onClick={shoot} whileTap={{ scale: 0.88 }} disabled={state !== 'ready' || !!frozen} aria-label="Tirar foto" />
             <motion.button animate={spin} transition={spinT} className="cam__side" onClick={() => { buzz(8); setHalf(false); setFacing((f) => (f === 'user' ? 'environment' : 'user')) }} aria-label="Virar câmera">
               <IconRefresh size={24} />
             </motion.button>

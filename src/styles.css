@@ -1146,3 +1146,8 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .cam--land { flex-direction: row; padding: 0 var(--safe-r, 0px) 0 var(--safe-l, 0px); }
 .cam--land .cam__bar { flex-direction: column-reverse; padding: 18px calc(18px + env(safe-area-inset-right)) 18px 18px; }
 .cam--land .cam__frame { padding: 8px 0 8px calc(8px + env(safe-area-inset-left)); }
+/* troca de lente sem tela preta: o último quadro fica parado até a câmera nova aparecer */
+.cam__frame video, .cam__still { grid-area: 1 / 1; }
+.cam__still { object-fit: cover; pointer-events: none; opacity: 0; transition: opacity 0.22s ease; }
+.cam__still.is-on { opacity: 1; transition: none; }
+.cam__still.is-mirror { transform: scaleX(-1); }
