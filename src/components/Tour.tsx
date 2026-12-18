@@ -4,9 +4,11 @@ import { useStore, type Tab } from '../lib/store'
 import { buzz } from '../lib/haptics'
 
 const STEPS: { tab: Tab; col: number; title: string; text: string }[] = [
-  { tab: 'arena', col: 1, title: 'Essa é a Arena 🍺', text: 'Aqui você vê a foto da cerveja da galera e vota: tá no ponto ou tá xoxa? Toca aqui de novo pra postar a sua.' },
+  { tab: 'arena', col: 1, title: 'Esse é o Feed 🍺', text: 'Aqui você vê a foto da cerveja da galera e vota: tá no ponto ou tá xoxa?' },
+  { tab: 'arena', col: 2, title: 'Postar 📸', text: 'Toca aqui pra tirar a foto da sua cerveja.' },
+  { tab: 'groups', col: 3, title: 'Grupos 👥', text: 'As fotos só da galera dos seus grupos. Cria o seu ou entra num.' },
   { tab: 'ranking', col: 0, title: 'Ranking 🏆', text: 'Mostra quem tem mais fotos tiradas e mais cervejas no ponto.' },
-  { tab: 'profile', col: 2, title: 'Seu perfil 🐀', text: 'Sua foto, suas cervejas e seus pontos ficam aqui.' },
+  { tab: 'profile', col: 4, title: 'Seu perfil 🐀', text: 'Sua foto, suas cervejas e seus pontos ficam aqui.' },
 ]
 
 const key = (u: string) => `br_tour_${u}`
@@ -26,8 +28,9 @@ export function Tour() {
     else setStep(step + 1)
   }
 
-  const center = `${(s.col * 2 + 1) * (100 / 6)}%`
-  const pos = s.col === 0 ? { left: 12 } : s.col === 2 ? { right: 12 } : { left: '50%', x: '-50%' }
+  const cols = 5
+  const center = `${(s.col * 2 + 1) * (100 / (cols * 2))}%`
+  const pos = s.col === 0 ? { left: 12 } : s.col === cols - 1 ? { right: 12 } : { left: '50%', x: '-50%' }
 
   return (
     <div className="tour" onClick={next}>

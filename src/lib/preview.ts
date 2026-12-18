@@ -9,5 +9,5 @@ export const PREVIEW_FOGO_DAY = /^fogo[0-9]+$/.test(pv) ? Number(pv.slice(4)) : 
 export const PREVIEW_FOGO_SAVE = pv === 'fogosalvar'
 
 
-// Aba de Grupos na barra de baixo (?preview=grupos)
-export const PREVIEW_GRUPOS = pv === 'grupos'
+// Barra com 5 botões (Ranking | Feed | Postar | Grupos | Perfil): liberada pra todo mundo
+export const PREVIEW_GRUPOS = true
