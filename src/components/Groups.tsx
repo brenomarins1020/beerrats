@@ -22,7 +22,7 @@ export function GroupPic({ g, className = '' }: { g: { photo_url?: string | null
 }
 
 // Botão que abre a galeria; depois dá pra ajustar a foto (zoom + arrastar) antes de usar
-function PhotoInput({ onPick, children, className }: { onPick: (url: string) => void; children: React.ReactNode; className?: string }) {
+export function PhotoInput({ onPick, children, className }: { onPick: (url: string) => void; children: React.ReactNode; className?: string }) {
   const ref = useRef<HTMLInputElement>(null)
   const [raw, setRaw] = useState<File | null>(null)
   const pick = (e: React.ChangeEvent<HTMLInputElement>) => { const f = e.target.files?.[0]; e.target.value = ''; if (f) setRaw(f) }
@@ -41,7 +41,7 @@ function PhotoInput({ onPick, children, className }: { onPick: (url: string) => 
 const slide = { initial: { opacity: 0, x: 18 }, animate: { opacity: 1, x: 0 }, exit: { opacity: 0, x: -18 }, transition: { duration: 0.28, ease: [0.25, 1, 0.5, 1] } }
 
 // Compartilhar o link do grupo (abre o compartilhar do celular; sem ele, WhatsApp)
-async function shareGroup(g: Group) {
+export async function shareGroup(g: Group) {
   buzz(8)
   const msg = `Entra no grupo ${g.name} no Beer Rats! 🍺 ${groupLink(g)}`
   if (navigator.share) { try { await navigator.share({ text: msg }) } catch { /* cancelou */ } return }
@@ -271,7 +271,7 @@ function MemberList({ mem }: { mem: GroupMember[] }) {
 }
 
 // Tela de um dos meus grupos (tocando no nome do grupo no perfil): membros + link pra compartilhar
-function GroupInfo({ group: g, groups, onPick, onAdd, onLeft }: { group: MyGroupItem; groups: MyGroupItem[]; onPick: (id: string) => void; onAdd: () => void; onLeft: () => void }) {
+export function GroupInfo({ group: g, groups, onPick, onAdd, onLeft, stats }: { group: MyGroupItem; groups: MyGroupItem[]; onPick: (id: string) => void; onAdd: () => void; onLeft: () => void; stats?: { points: number; rank: number; total: number } | null }) {
   const { toast, ask } = useStore()
   const link = groupLink(g)
   const copy = async () => {
@@ -299,6 +299,12 @@ function GroupInfo({ group: g, groups, onPick, onAdd, onLeft }: { group: MyGroup
         ) : <GroupPic g={g} className="gmem__emoji" />}
         <div><h2>{g.name}</h2><small>{g.members} {g.members === 1 ? 'membro' : 'membros'}</small></div>
       </div>
+      {stats && (
+        <motion.div className="gtab__stats" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0 }} transition={{ duration: 0.3, ease: [0.25, 1, 0.5, 1] }}>
+          <span><b>#{stats.rank}</b><small>de {stats.total} grupos</small></span>
+          <span><b>{fmtPts(stats.points)}</b><small>pontos do grupo</small></span>
+        </motion.div>
+      )}
       <MemberList key={g.id} mem={g.list ?? []} />
       <motion.div className="ginfo__share" initial={{ opacity: 0, y: 12 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.55, duration: 0.35, ease: [0.25, 1, 0.5, 1] }}>
         <p className="ginfo__label">Chama a galera pro grupo</p>

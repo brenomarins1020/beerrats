@@ -16,6 +16,8 @@ import { Arena } from './screens/Arena'
 import { Ranking } from './screens/Ranking'
 import { Profile } from './screens/Profile'
 import { CamTest, isCamTest } from './components/CamTest'
+import { GroupsTab } from './screens/GroupsTab'
+import { PREVIEW_GRUPOS } from './lib/preview'
 
 export function App() {
   const { session, onboarding } = useStore()
@@ -51,6 +53,7 @@ function Main() {
       <main className="stage">
         {pane('ranking', <Ranking />)}
         {pane('arena', <Arena />)}
+        {PREVIEW_GRUPOS && pane('groups', <GroupsTab />)}
         {pane('profile', <Profile username={session.user.username} />)}
 
         <AnimatePresence>

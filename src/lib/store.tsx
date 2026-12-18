@@ -1,10 +1,11 @@
+import { PREVIEW_GRUPOS } from './preview'
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
 import { api } from './api'
 import { fmtHour } from './points'
 import type { Comment, Session, User } from './types'
 
-export type Tab = 'ranking' | 'arena' | 'profile'
-export const TABS: Tab[] = ['ranking', 'arena', 'profile']
+export type Tab = 'ranking' | 'arena' | 'groups' | 'profile'
+export const TABS: Tab[] = PREVIEW_GRUPOS ? ['ranking', 'arena', 'groups', 'profile'] : ['ranking', 'arena', 'profile']
 
 type Toast = { id: number; text: string; tone?: 'gelada' | 'quente' | 'info' }
 

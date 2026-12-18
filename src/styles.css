@@ -1156,3 +1156,34 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .camtest__s { opacity: 0.6; font-size: 14px; }
 .camtest__img { width: 100%; max-height: 55dvh; object-fit: contain; border-radius: 16px; background: #000; }
 .camtest__back { opacity: 0.6; font-size: 14px; }
+/* Aba Grupos (preview) */
+.nav__gpics { position: relative; display: flex; align-items: center; height: 26px; }
+.nav__gpic { width: 24px; height: 24px; border-radius: 8px; display: grid; place-items: center; font-size: 13px; background: var(--card); border: 1.5px solid var(--bg); overflow: hidden; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35); }
+.nav__gpic img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.nav__gpic + .nav__gpic { margin-left: -11px; }
+.nav__gpics.n2 .nav__gpic:first-child, .nav__gpics.n3 .nav__gpic:first-child { transform: rotate(-6deg); }
+.nav__gpics.n3 .nav__gpic:last-child { transform: rotate(6deg); }
+.nav__item.is-active .nav__gpic { border-color: #f2b33d; }
+.nav__gplus { width: 26px; height: 26px; border-radius: 9px; display: grid; place-items: center; font-size: 20px; font-weight: 800; line-height: 1; color: #2a1606; background: var(--amber); animation: gplus 2.4s ease-in-out infinite; }
+@keyframes gplus { 0%, 100% { box-shadow: 0 0 0 0 rgba(242, 179, 61, 0.55); } 50% { box-shadow: 0 0 0 7px rgba(242, 179, 61, 0); } }
+.gtab__body { padding: 14px 16px 24px; display: flex; flex-direction: column; gap: 14px; }
+.gtab .ginfo { padding: 0; }
+.gtab__stats { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 10px 0 6px; }
+.gtab__stats span { display: flex; flex-direction: column; align-items: center; padding: 10px 8px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.gtab__stats b { font-size: 22px; font-weight: 800; color: var(--amber); line-height: 1.1; }
+.gtab__stats small { font-size: 12px; color: var(--muted); font-weight: 600; }
+.gtab__empty { text-align: center; padding: 10px 0 0; }
+.gtab__empty h2 { font-size: 20px; margin: 8px 0 4px; }
+.gtab__empty p { margin: 0; color: var(--muted); }
+.gtab__pend { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+.gtab__pend-pic { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; font-size: 20px; overflow: hidden; background: rgba(0, 0, 0, 0.25); flex: none; }
+.gtab__pend-pic img { width: 100%; height: 100%; object-fit: cover; }
+.gtab__pend > span { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.gtab__pend small { color: var(--muted); font-size: 12px; }
+.gtab__pend button { color: #e8766a; font-weight: 700; font-size: 13px; }
+.gtab__new { scroll-margin-top: 12px; }
+.gtab__new .gp__skip { display: block; margin: 12px auto 0; }
+.gtab__card { padding: 16px; border-radius: 20px; background: var(--card); border: 1px solid rgba(242, 179, 61, 0.35); display: flex; flex-direction: column; gap: 10px; }
+.gtab__card h3 { margin: 0; font-size: 18px; font-weight: 800; }
+.gtab__card > p { margin: -4px 0 2px; color: var(--muted); font-size: 13px; }
+.gtab__card .auth__error { margin: 0; }

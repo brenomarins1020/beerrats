@@ -4,14 +4,27 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { useStore, TABS, type Tab } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { IconCamera, IconMug, IconTrophy, IconUser } from './Icons'
-import { NavNotifDot } from './Groups'
+import { GroupPic, NavNotifDot } from './Groups'
+import { useMyGroups } from '../lib/groups'
 
-const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: 'Arena', profile: 'Perfil' }
-const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser }
+const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: 'Arena', groups: 'Grupos', profile: 'Perfil' }
+const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser, groups: IconUser }
+
+// Ícone da aba Grupos: as fotos dos seus grupos empilhadas; sem grupo, um "+" brilhando
+function GroupsIcon() {
+  const groups = useMyGroups()
+  if (!groups.length) return <span className="nav__gplus">+</span>
+  return (
+    <span className={`nav__gpics n${Math.min(groups.length, 3)}`}>
+      {groups.slice(0, 3).map((g) => <GroupPic key={g.id} g={g} className="nav__gpic" />)}
+    </span>
+  )
+}
 
 // Barra de baixo: dá pra tocar ou arrastar o dedo — o quadrado amarelo acompanha.
 export function BottomNav() {
   const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, canPost } = useStore()
+  const hasGroup = useMyGroups().length > 0
   const ref = useRef<HTMLElement>(null)
   const [w, setW] = useState(0)
   const [hover, setHover] = useState<number | null>(null)
@@ -85,14 +98,14 @@ export function BottomNav() {
   const lit = hover ?? TABS.indexOf(tab)
 
   return (
-    <nav ref={ref} className="nav" onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
+    <nav ref={ref} className="nav" style={{ gridTemplateColumns: `repeat(${TABS.length}, 1fr)` }} onPointerDown={onDown} onPointerMove={onMove} onPointerUp={onUp} onPointerCancel={onCancel}>
       {w > 0 && <motion.span className="nav__pill" style={{ x: pillX, width: pillW }} />}
       {TABS.map((id, i) => {
         const Icon = id === 'arena' && tab === 'arena' ? IconCamera : ICONS[id]
         return (
           <div key={id} className={`nav__item ${lit === i ? 'is-active' : ''}`} role="button" aria-label={LABELS[id]}>
             <span className="nav__icon">
-              <Icon size={id === 'arena' ? 27 : 24} />
+              {id === 'groups' ? <GroupsIcon /> : <Icon size={id === 'arena' ? 27 : 24} />}
               <AnimatePresence>
                 {id === 'arena' && arenaCount > 0 && (
                   <motion.span key="badge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
@@ -102,7 +115,7 @@ export function BottomNav() {
               </AnimatePresence>
               {id === 'profile' && <NavNotifDot active={tab === 'profile'} />}
             </span>
-            <span className="nav__label">{id === 'arena' && tab === 'arena' ? 'Postar' : LABELS[id]}</span>
+            <span className="nav__label">{id === 'arena' && tab === 'arena' ? 'Postar' : id === 'groups' && !hasGroup ? 'Grupo' : LABELS[id]}</span>
           </div>
         )
       })}
