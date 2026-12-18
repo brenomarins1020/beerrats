@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
 import { buzz } from '../lib/haptics'
 import { MAX_GROUPS, cancelRequest, createGroup, refreshGroup, useMyGroups, usePendingGroups } from '../lib/groups'
-import { GroupPicker, PhotoInput, shareGroup } from './Groups'
+import { GroupPic, GroupPicker, PhotoInput, shareGroup } from './Groups'
 import { IconX } from './Icons'
 
 const ease = [0.25, 1, 0.5, 1] as const
@@ -35,17 +35,17 @@ export function GroupsMenu({ open, selected, onPick, onClose }: { open: boolean;
               <motion.div key="list" className="gmenu__list" initial={false} animate={{ opacity: 1 }}>
                 {groups.length > 1 && (
                   <button className={`gmenu__row ${selected === null ? 'is-sel' : ''}`} onClick={() => pick(null)}>
-                    <span>Todos os meus grupos</span>{selected === null && <i>✓</i>}
+                    <span className="gmenu__pic">👥</span><span className="gmenu__name">Todos os meus grupos</span>{selected === null && <i>✓</i>}
                   </button>
                 )}
                 {groups.map((g) => (
                   <button key={g.id} className={`gmenu__row ${selected === g.id || (groups.length === 1) ? 'is-sel' : ''}`} onClick={() => pick(g.id)}>
-                    <span>{g.name}</span>{(selected === g.id || groups.length === 1) && <i>✓</i>}
+                    <GroupPic g={g} className="gmenu__pic" /><span className="gmenu__name">{g.name}</span>{(selected === g.id || groups.length === 1) && <i>✓</i>}
                   </button>
                 ))}
                 {pendings.map((p) => (
                   <div key={p.id} className="gmenu__row is-pending">
-                    <span>{p.name} <small>· esperando aceitar</small></span>
+                    <GroupPic g={p} className="gmenu__pic" /><span className="gmenu__name">{p.name} <small>· esperando aceitar</small></span>
                     <button onClick={() => { buzz(8); void cancelRequest(p.id) }}>Cancelar</button>
                   </div>
                 ))}
