@@ -85,7 +85,7 @@ export function Ranking() {
   const place = scope === 'grupo' && group ? group.name : null
 
   const myIds = groups.map((g) => g.id)
-  const pimg = useRankingImage(tab === 'ranking' && scope !== 'grupos', users, people, place, me)
+  const pimg = useRankingImage(tab === 'ranking' && scope !== 'grupos', users, people, place, me, token, session?.user.username)
   const gimg = useGroupsRankingImage(tab === 'ranking' && scope === 'grupos', ranked, myIds)
   const rimg = scope === 'grupos' ? gimg : pimg
   const canShare = scope === 'grupos' ? (ranked?.length ?? 0) > 0 : people.length > 0

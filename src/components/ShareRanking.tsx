@@ -1,3 +1,4 @@
+import { bestPhoto, useBestPhoto } from '../lib/best'
 import { useEffect, useState } from 'react'
 import { motion } from 'framer-motion'
 import type { GroupRank, User } from '../lib/types'
@@ -89,7 +90,7 @@ export async function drawRanking(all: User[], shown: User[], college: string | 
   await Promise.all([`800 64px ${DISPLAY}`, `700 40px ${DISPLAY}`, '600 30px Inter', '700 30px Inter'].map((f) => document.fonts?.load(f).catch(() => {})))
   const top = shown.slice(0, 5)
   const me = meId ? all.find((u) => u.id === meId) : undefined
-  const [rat, myAv, ...avs] = await Promise.all([loadImg('/rat-square.jpg'), me?.avatar_url ? loadImg(me.avatar_url) : Promise.resolve(null),
+  const [rat, myAv, ...avs] = await Promise.all([loadImg(bestPhoto() ?? '/rat-square.jpg').then((i) => i ?? loadImg('/rat-square.jpg')), me?.avatar_url ? loadImg(me.avatar_url) : Promise.resolve(null),
     ...top.map((u) => (u.avatar_url ? loadImg(u.avatar_url) : Promise.resolve(null)))])
 
   const { c, ctx } = paintBase(theme, rat)
@@ -232,8 +233,9 @@ export function useShareImage(key: string, draw: () => Promise<Blob>) {
   }, [key]) // eslint-disable-line react-hooks/exhaustive-deps
   return img
 }
-export function useRankingImage(on: boolean, all: User[] | null, shown: User[], college: string | null, meId?: string) {
-  const key = on && all ? JSON.stringify([college, meId, shown.slice(0, 5).map((u) => [u.id, u.points, u.quentes, u.avatar_url]), all.find((u) => u.id === meId)]) : ''
+export function useRankingImage(on: boolean, all: User[] | null, shown: User[], college: string | null, meId?: string, token?: string, username?: string) {
+  const best = useBestPhoto(token, username)
+  const key = on && all && (best.loaded || !token) ? JSON.stringify([college, meId, shown.slice(0, 5).map((u) => [u.id, u.points, u.quentes, u.avatar_url]), all.find((u) => u.id === meId), best.url]) : ''
   return useShareImage(key, () => drawRanking(all ?? [], shown, college, meId))
 }
 export function useGroupsRankingImage(on: boolean, groups: GroupRank[] | null, myIds: string[]) {

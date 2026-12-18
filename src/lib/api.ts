@@ -75,6 +75,7 @@ export const api = {
   deletePost: (token: string, id: string) => rpc<void>('br_delete_post', { p_token: token, p_post_id: id }),
   feed: (token: string | null, mode: 'recent' | 'hot', limit = 12, offset = 0) =>
     rpc<Post[]>('br_feed', { p_token: token, p_mode: mode, p_limit: limit, p_offset: offset }),
+  arenaAll: (token: string, exclude: string[] = [], limit = 15) => rpc<Post[]>('br_arena_all', { p_token: token, p_exclude: exclude, p_limit: limit }),
   arena: (token: string, limit = 15) => rpc<Post[]>('br_arena', { p_token: token, p_limit: limit }),
   vote: (token: string, postId: string, quente: boolean) =>
     rpc<{ ok: boolean }>('br_vote', { p_token: token, p_post_id: postId, p_quente: quente }),

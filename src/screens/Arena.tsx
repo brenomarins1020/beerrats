@@ -3,6 +3,7 @@ import { GroupsMenu } from '../components/GroupsMenu'
 import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onCommentsLive } from '../lib/live'
+import { useBestPhoto } from '../lib/best'
 import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import { PREVIEW_ARENA } from '../lib/preview'
@@ -170,13 +171,18 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
   }
   const voted = useRef(new Set<string>())
   const fetching = useRef(false)
+  const queueRef = useRef<Post[] | null>(null)
+  queueRef.current = queueAll
+  // foto do "posta a sua": a sua foto com mais "no ponto"
+  const best = useBestPhoto(session?.token, session?.user.username, refreshKey).url
   const refreshKey0 = useRef(refreshKey)
 
   const fetchMore = useCallback(async () => {
     if (!session || fetching.current || groupsMode) return
     fetching.current = true
     try {
-      const data = await api.arena(session.token, 15)
+      const seen = [...voted.current, ...(queueRef.current ?? []).map((p) => p.id)].filter((id) => !isDemo(id))
+      const data = await api.arenaAll(session.token, seen, 15)
       data.forEach((p) => preload(p.image_url))
       setQueue((q) => {
         const cur = q ?? []
@@ -212,7 +218,7 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
     const wait = new Promise((r) => setTimeout(r, 700))
     try {
       if (groupsMode) { await Promise.all([fetchGroup(), wait]); setHasNew(false); refreshArenaCount(); refreshComments(); bump(); return }
-      const data = await api.arena(session.token, 15)
+      const data = await api.arenaAll(session.token, [], 15)
       data.forEach((p) => preload(p.image_url))
       await wait
       setQueue(data.filter((d) => !voted.current.has(d.id)))
@@ -235,7 +241,7 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
     setExitDir(dir)
     setFx({ id: Date.now(), dir })
     buzz(dir === 'ponto' ? [10, 25, 10] : 18)
-    setArenaCount((n) => n - 1)
+    if (!post.my_vote) setArenaCount((n) => n - 1)
     if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').then(() => refreshArenaCount()).catch((e) => toast((e as Error).message, 'gelada'))
     // a mesma foto pode estar no Geral e no grupo: avaliou num lugar, sai dos dois
     const drop = (q: Post[] | null) => (q && q.some((x) => x.id === post.id) ? q.filter((x) => x.id !== post.id) : q)
@@ -334,7 +340,7 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
         ) : queue.length === 0 ? (
           NEW ? (
             <div className="arena__done">
-              <img src="/rat-square.jpg" alt="" />
+              <img src={best ?? '/rat-square.jpg'} alt="" />
               <h3>{groupsMode && !group ? 'Você ainda não tem grupo 👥' : inGroup ? 'Sem fotos no grupo 🍻' : 'Você zerou o bar 🍻'}</h3>
               <p>{groupsMode && !group ? 'Cria o grupo da sua galera ou entra num que já existe.' : inGroup ? 'Ninguém do grupo postou foto nova. Posta a sua!' : 'Já votou em todas as fotos.'}</p>
               {groupsMode && !group
