@@ -84,6 +84,7 @@ export const api = {
   ranking: () => rpc<User[]>('br_ranking', { p_limit: 200 }),
   rankingGroups: () => rpc<GroupRank[]>('br_ranking_groups'),
   rankingGroup: (token: string, id: string) => rpc<User[]>('br_ranking_group', { p_token: token, p_group_id: id }),
+  groupFeed: (token: string, limit = 30) => rpc<Post[]>('br_group_feed', { p_token: token, p_limit: limit }),
   arenaGroup: (token: string) => rpc<Post[]>('br_arena_group', { p_token: token, p_limit: 30 }),
   groupsSearch: (token: string, q: string, id: string | null = null) => rpc<Group[]>('br_groups_search', { p_token: token, p_q: q, p_id: id }),
   groupCreate: (token: string, name: string, photo: string | null) => rpc<Group>('br_group_create', { p_token: token, p_name: name, p_photo_url: photo }),
