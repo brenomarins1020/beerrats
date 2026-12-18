@@ -53,9 +53,7 @@ export function BeerLoader({ progress, size = 120, done = false }: { progress: n
 export function Spinner() {
   return (
     <div className="spinner-wrap">
-      <motion.div className="spinner-mug" animate={{ rotate: [0, -12, 12, 0] }} transition={{ duration: 1.1, repeat: Infinity, ease: 'easeInOut' }}>
-        🍺
-      </motion.div>
+      <div className="spinner-mug spinner-mug--css">🍺</div>
     </div>
   )
 }

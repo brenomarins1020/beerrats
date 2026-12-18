@@ -254,8 +254,8 @@ export function ShareRankingCard({ url, onClick }: { url?: string; onClick: () =
   const pic = thumbUrl ?? url
   return (
     <motion.button className="rcard" onClick={onClick} disabled={!url} aria-label="Compartilhar ranking"
-      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1, y: [0, 0, -6, 0, -2.5, 0] }} whileTap={{ scale: 0.9 }}
-      transition={{ type: 'spring', stiffness: 420, damping: 26, y: { duration: 0.9, times: [0, 0.35, 0.55, 0.72, 0.86, 1], ease: 'easeOut', repeat: Infinity, repeatDelay: 2.6 } }}>
+      initial={{ scale: 0.6, opacity: 0 }} animate={{ scale: 1, opacity: 1 }} whileTap={{ scale: 0.9 }}
+      transition={{ type: 'spring', stiffness: 420, damping: 26 }}>
       <span className="rcard__pic">{pic ? <img src={pic} alt="" /> : <Spinner />}</span>
       <span className="rcard__ic"><IconShare size={13} /></span>
     </motion.button>

@@ -1,6 +1,6 @@
 import { GroupPic } from '../components/Groups'
 import { GroupsMenu } from '../components/GroupsMenu'
-import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
+import { AnimatePresence, animate, motion, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onCommentsLive } from '../lib/live'
 import { api } from '../lib/api'
@@ -276,14 +276,11 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
     })
   }, [session])
   // Os botões dão uns pulinhos toda vez que aparece uma foto nova
-  const bounceL = useAnimationControls()
-  const bounceR = useAnimationControls()
+  const [hop, setHop] = useState(0)
   useEffect(() => {
     if (!topId || tab !== myTab) return
-    const kf = { y: [0, -16, 0, -7, 0] }
-    bounceL.start({ ...kf, transition: { duration: 0.7, ease: 'easeOut', delay: 0.1 } })
-    bounceR.start({ ...kf, transition: { duration: 0.7, ease: 'easeOut', delay: 0.2 } })
-  }, [topId, tab, bounceL, bounceR])
+    setHop((h) => h + 1)
+  }, [topId, tab])
 
   return (
     <div className="screen arena arena--scoped" ref={arenaRef}>
@@ -355,12 +352,12 @@ export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: 
         )}
       </div>
 
-      <div className={`arena__actions arena__actions--corners ${queue && !queue.length ? "is-gone" : ""}`}>
-        <motion.button className="vote vote--xoxa" onClick={() => vote('xoxa')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="Xoxa" animate={bounceL}>
+      <div key={hop} className={`arena__actions arena__actions--corners ${hop ? "is-hop" : ""} ${queue && !queue.length ? "is-gone" : ""}`}>
+        <motion.button className="vote vote--xoxa" onClick={() => vote('xoxa')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="Xoxa">
           <IconThumbDown size={36} />
           <span>Xoxa</span>
         </motion.button>
-        <motion.button className="vote vote--ponto" onClick={() => vote('ponto')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="No ponto" animate={bounceR}>
+        <motion.button className="vote vote--ponto" onClick={() => vote('ponto')} whileTap={{ scale: 0.86 }} disabled={!queue?.length} aria-label="No ponto">
           <IconThumbUp size={36} />
           <span>No ponto</span>
         </motion.button>
@@ -481,27 +478,17 @@ function SwipeCard({ post, depth, onVote, onChat, onList, onOpen, comments, land
 function VoteFx({ dir, onDone }: { dir: Dir; onDone: () => void }) {
   const ponto = dir === 'ponto'
   useEffect(() => { const t = setTimeout(onDone, 900); return () => clearTimeout(t) }, []) // eslint-disable-line react-hooks/exhaustive-deps
+  // tudo em CSS (roda na placa de vídeo, não trava o resto)
   return (
     <div className="votefx">
-      <motion.span className={`votefx__ring votefx__ring--${dir}`}
-        initial={{ scale: 0.3, opacity: 0.9 }} animate={{ scale: 2.4, opacity: 0 }} transition={{ duration: 0.6, ease: 'easeOut' }} />
+      <span className={`votefx__ring votefx__ring--${dir}`} />
       {ponto && Array.from({ length: 8 }).map((_, i) => {
         const a = (i / 8) * Math.PI * 2
-        return (
-          <motion.i key={i} className="votefx__spark"
-            initial={{ x: 0, y: 0, scale: 1, opacity: 1 }}
-            animate={{ x: Math.cos(a) * 120, y: Math.sin(a) * 120, scale: 0.3, opacity: 0 }}
-            transition={{ duration: 0.55, ease: 'easeOut', delay: 0.05 }} />
-        )
+        return <i key={i} className="votefx__spark" style={{ '--sx': `${Math.cos(a) * 120}px`, '--sy': `${Math.sin(a) * 120}px` } as React.CSSProperties} />
       })}
-      <motion.span className={`votefx__icon votefx__icon--${dir}`}
-        initial={{ scale: 0.2, opacity: 0, rotate: 0, y: 0 }}
-        animate={ponto
-          ? { scale: [0.2, 1.25, 1, 1], opacity: [0, 1, 1, 0], rotate: [-20, 8, 0, 0], y: [0, 0, 0, -30] }
-          : { scale: [0.2, 1.15, 1, 0.9], opacity: [0, 1, 1, 0], rotate: [0, -14, 12, -8, 0], y: [0, 0, 0, 60] }}
-        transition={{ duration: 0.8, times: ponto ? [0, 0.3, 0.5, 1] : undefined, ease: 'easeOut' }}>
+      <span className={`votefx__icon votefx__icon--${dir}`}>
         {ponto ? <IconThumbUp size={64} /> : <IconThumbDown size={64} />}
-      </motion.span>
+      </span>
     </div>
   )
 }
