@@ -1271,3 +1271,14 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .fpost__thumb:disabled { opacity: 0.6; }
 .fpost__bar .fpost__chat { margin-left: 0; }
 .fpost__mine { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); }
+/* Seletor de grupos simplificado */
+.gmenu__sheet { padding-top: 22px; }
+.gmenu__list { display: flex; flex-direction: column; margin-top: 4px; }
+.gmenu__row { display: flex; align-items: center; justify-content: space-between; gap: 10px; width: 100%; min-height: 52px; padding: 0 6px; border-bottom: 1px solid var(--line); color: var(--text); font-size: 17px; font-weight: 700; text-align: left; }
+.gmenu__row span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.gmenu__row small { color: var(--muted); font-size: 13px; font-weight: 600; }
+.gmenu__row i { font-style: normal; color: var(--amber); font-weight: 800; }
+.gmenu__row.is-sel span { color: var(--amber); }
+.gmenu__row.is-pending > button { color: #e8766a; font-size: 13px; font-weight: 700; }
+.gmenu__act { color: var(--amber); font-size: 15.5px; }
+.gmenu__act:last-child { border-bottom: 0; color: var(--muted); }

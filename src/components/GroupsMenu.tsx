@@ -1,13 +1,10 @@
 import { AnimatePresence, motion } from 'framer-motion'
 import { useEffect, useRef, useState } from 'react'
 import { useStore } from '../lib/store'
-import { api } from '../lib/api'
 import { buzz } from '../lib/haptics'
-import { fmtPts } from '../lib/points'
-import { MAX_GROUPS, cancelRequest, createGroup, openGroups, refreshGroup, useMyGroups, usePendingGroups } from '../lib/groups'
-import type { GroupRank } from '../lib/types'
-import { GroupPic, GroupPicker, PhotoInput, shareGroup } from './Groups'
-import { IconShare, IconX } from './Icons'
+import { MAX_GROUPS, cancelRequest, createGroup, refreshGroup, useMyGroups, usePendingGroups } from '../lib/groups'
+import { GroupPicker, PhotoInput, shareGroup } from './Groups'
+import { IconX } from './Icons'
 
 const ease = [0.25, 1, 0.5, 1] as const
 
@@ -16,7 +13,6 @@ export function GroupsMenu({ open, selected, onPick, onClose }: { open: boolean;
   const { session } = useStore()
   const groups = useMyGroups()
   const pendings = usePendingGroups()
-  const [ranks, setRanks] = useState<GroupRank[] | null>(null)
   const [view, setView] = useState<'list' | 'create' | 'join'>('list')
   const scroller = useRef<HTMLDivElement>(null)
   useEffect(() => { scroller.current?.scrollTo({ top: 0 }) }, [view])
@@ -24,7 +20,6 @@ export function GroupsMenu({ open, selected, onPick, onClose }: { open: boolean;
     if (!open || !session) return
     setView('list')
     void refreshGroup()
-    api.rankingGroups().then((r) => setRanks(Array.isArray(r) ? r : [])).catch(() => {})
   }, [open, session])
   const canMore = groups.length < MAX_GROUPS
   const pick = (id: string | null) => { buzz(8); onPick(id); onClose() }
@@ -37,57 +32,38 @@ export function GroupsMenu({ open, selected, onPick, onClose }: { open: boolean;
             <span className="sheet__grip" />
             <button className="icon-btn gmenu__x" onClick={onClose} aria-label="Fechar"><IconX size={20} /></button>
             {view === 'list' ? (
-              <motion.div key="list" initial={false} animate={{ opacity: 1 }}>
-                <h3 className="gtab__h">Seus grupos</h3>
-                <div className="gtab__list">
-                  {groups.length > 1 && (
-                    <button className={`gtab__group gtab__all ${selected === null ? 'is-sel' : ''}`} onClick={() => pick(null)}>
-                      <span className="gtab__gpic">👥</span>
-                      <span className="gtab__gtxt"><b>Todos os meus grupos</b><small>Fotos de todos os grupos juntas</small></span>
-                    </button>
-                  )}
-                  {groups.map((g, i) => {
-                    const rk = ranks?.find((r) => r.id === g.id)
-                    return (
-                      <motion.div key={g.id} className={`gtab__group ${selected === g.id ? 'is-sel' : ''}`} role="button" onClick={() => pick(g.id)}
-                        initial={{ opacity: 0, y: 10 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.04 * i, duration: 0.3, ease }}>
-                        <GroupPic g={g} className="gtab__gpic" />
-                        <span className="gtab__gtxt">
-                          <b>{g.name}</b>
-                          <small>{g.members} {g.members === 1 ? 'membro' : 'membros'}{rk ? <> · <em>#{rk.rank}</em> · {fmtPts(rk.points)} pts</> : null}</small>
-                          <span className="gtab__members" onClick={(e) => { e.stopPropagation(); buzz(6); onClose(); openGroups(g.id) }}>Ver membros ›</span>
-                        </span>
-                        <motion.button className="gtab__share" whileTap={{ scale: 0.88 }} aria-label={`Compartilhar ${g.name}`}
-                          onClick={(e) => { e.stopPropagation(); void shareGroup(g) }}>
-                          <IconShare size={18} />
-                        </motion.button>
-                      </motion.div>
-                    )
-                  })}
-                  {pendings.map((p) => (
-                    <div key={p.id} className="gtab__group is-pending">
-                      <GroupPic g={p} className="gtab__gpic" />
-                      <span className="gtab__gtxt"><b>{p.name}</b><small>⏳ Esperando o @{p.owner} aceitar</small></span>
-                      <button className="gtab__cancel" onClick={() => { buzz(8); void cancelRequest(p.id) }}>Cancelar</button>
-                    </div>
-                  ))}
-                  {canMore ? (
-                    <motion.button className="gtab__group gtab__new" whileTap={{ scale: 0.98 }} onClick={() => { buzz(8); setView('create') }}>
-                      <span className="gtab__gpic gtab__plus">+</span>
-                      <span className="gtab__gtxt"><b>Criar grupo novo</b><small>Você vira o dono do grupo</small></span>
-                    </motion.button>
-                  ) : <p className="gp__hint gtab__max">Você está em {MAX_GROUPS} grupos, o máximo 🍻</p>}
-                </div>
-                {canMore && <button className="gp__skip gtab__join" onClick={() => { buzz(6); setView('join') }}>🔑 Entrar em um grupo que já existe</button>}
+              <motion.div key="list" className="gmenu__list" initial={false} animate={{ opacity: 1 }}>
+                {groups.length > 1 && (
+                  <button className={`gmenu__row ${selected === null ? 'is-sel' : ''}`} onClick={() => pick(null)}>
+                    <span>Todos os meus grupos</span>{selected === null && <i>✓</i>}
+                  </button>
+                )}
+                {groups.map((g) => (
+                  <button key={g.id} className={`gmenu__row ${selected === g.id || (groups.length === 1) ? 'is-sel' : ''}`} onClick={() => pick(g.id)}>
+                    <span>{g.name}</span>{(selected === g.id || groups.length === 1) && <i>✓</i>}
+                  </button>
+                ))}
+                {pendings.map((p) => (
+                  <div key={p.id} className="gmenu__row is-pending">
+                    <span>{p.name} <small>· esperando aceitar</small></span>
+                    <button onClick={() => { buzz(8); void cancelRequest(p.id) }}>Cancelar</button>
+                  </div>
+                ))}
+                {canMore ? (
+                  <>
+                    <button className="gmenu__row gmenu__act" onClick={() => { buzz(8); setView('create') }}><span>+ Criar grupo</span></button>
+                    <button className="gmenu__row gmenu__act" onClick={() => { buzz(8); setView('join') }}><span>Entrar em um grupo</span></button>
+                  </>
+                ) : <p className="gp__hint gtab__max">Você está em {MAX_GROUPS} grupos, o máximo 🍻</p>}
               </motion.div>
             ) : view === 'create' ? (
               <motion.div key="create" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease }}>
-                <button className="gtab__back" onClick={() => setView('list')}>‹ Seus grupos</button>
+                <button className="gtab__back" onClick={() => setView('list')}>‹ Voltar</button>
                 <NewGroup onMade={(id) => { onPick(id); onClose() }} />
               </motion.div>
             ) : (
               <motion.div key="join" initial={{ opacity: 0, x: 18 }} animate={{ opacity: 1, x: 0 }} transition={{ duration: 0.25, ease }}>
-                <button className="gtab__back" onClick={() => setView('list')}>‹ Seus grupos</button>
+                <button className="gtab__back" onClick={() => setView('list')}>‹ Voltar</button>
                 <GroupPicker start="join" onDone={() => setView('list')} onSkip={() => setView('list')} skipLabel="Voltar" />
               </motion.div>
             )}
