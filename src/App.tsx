@@ -17,7 +17,6 @@ import { Ranking } from './screens/Ranking'
 import { Profile } from './screens/Profile'
 import { CamTest, isCamTest } from './components/CamTest'
 import { GroupsTab } from './screens/GroupsTab'
-import { Feed } from './screens/Feed'
 import { PREVIEW_GRUPOS } from './lib/preview'
 
 export function App() {
@@ -53,7 +52,7 @@ function Main() {
     <div className="fill main-in">
       <main className="stage">
         {pane('ranking', <Ranking />)}
-        {pane('arena', PREVIEW_GRUPOS ? <Feed /> : <Arena />)}
+        {pane('arena', PREVIEW_GRUPOS ? <Arena geralMode /> : <Arena />)}
         {PREVIEW_GRUPOS && pane('groups', <GroupsTab />)}
         {pane('profile', <Profile username={session.user.username} />)}
 

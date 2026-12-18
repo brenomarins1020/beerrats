@@ -68,7 +68,8 @@ const isDemo = (id: string) => id.startsWith('demo')
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
-export function Arena({ groupsMode = false }: { groupsMode?: boolean } = {}) {
+// groupsMode: só fotos dos grupos (aba Grupos) | geralMode: só o Geral (aba Feed)
+export function Arena({ groupsMode = false, geralMode = false }: { groupsMode?: boolean; geralMode?: boolean } = {}) {
   const myTab = groupsMode ? 'groups' : 'arena'
   const { session, toast, refreshKey, tab, setArenaCount, refreshArenaCount, refreshComments, bump } = useStore()
   const [reloading, setReloading] = useState(false)
@@ -81,24 +82,24 @@ export function Arena({ groupsMode = false }: { groupsMode?: boolean } = {}) {
   const group = groups[0] ?? null
   const gKey = groups.map((g) => g.id).join(',')
   // Quem tem grupo já abre a Arena no grupo; quando acabam as fotos do grupo, passa pro Geral
-  const [scope, setScope] = useState<'geral' | 'grupo'>(groupsMode || group ? 'grupo' : 'geral')
+  const [scope, setScope] = useState<'geral' | 'grupo'>(!geralMode && (groupsMode || group) ? 'grupo' : 'geral')
   // aba Grupos: escolhe um grupo só (ou todos) no seletor do meio
   const [gsel, setGsel] = useState<string | null>(null)
   const [menu, setMenu] = useState(false)
   const [gq, setGq] = useState<Post[] | null>(null)
   const gVoted = useRef(0)
   // escolheu a aba na mão: não troca sozinho pro Geral quando o grupo fica sem fotos
-  const manual = useRef(groupsMode)
+  const manual = useRef(groupsMode || geralMode)
   const fetchGroup = useCallback(async () => {
-    if (!session || !group) { setGq([]); return }
+    if (!session || !group || geralMode) { setGq([]); return }
     try {
       const d = await api.arenaGroup(session.token)
       d.forEach((p) => preload(p.image_url))
       setGq(d.filter((p) => !voted.current.has(p.id)))
     } catch { setGq((q) => q ?? []) }
   }, [session, gKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setGq(null); gVoted.current = 0; setScope(groupsMode || group ? 'grupo' : 'geral'); if (gsel && !groups.some((g) => g.id === gsel)) setGsel(null); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const inGroup = groupsMode || (scope === 'grupo' && !!group)
+  useEffect(() => { setGq(null); gVoted.current = 0; setScope(!geralMode && (groupsMode || group) ? 'grupo' : 'geral'); if (gsel && !groups.some((g) => g.id === gsel)) setGsel(null); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inGroup = !geralMode && (groupsMode || (scope === 'grupo' && !!group))
   const selG = groups.find((g) => g.id === gsel) ?? null
   const gShown = selG && gq ? gq.filter((p) => p.group_id === selG.id || (p.groups ?? []).includes(selG.name)) : gq
   useEffect(() => {
@@ -322,7 +323,7 @@ export function Arena({ groupsMode = false }: { groupsMode?: boolean } = {}) {
             <i>▾</i>
           </motion.button>
         </div>
-      ) : (
+      ) : geralMode ? null : (
         <div className="scope arena__scope">
           <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); manual.current = true; setScope('geral') }}>🌍 Geral</button>
           <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); manual.current = true; if (gq && !gq.length) void fetchGroup(); setScope('grupo') }}>{groups.length > 1 ? '👥 Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
