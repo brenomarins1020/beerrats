@@ -78,6 +78,7 @@ export const api = {
   arena: (token: string, limit = 15) => rpc<Post[]>('br_arena', { p_token: token, p_limit: limit }),
   vote: (token: string, postId: string, quente: boolean) =>
     rpc<{ ok: boolean }>('br_vote', { p_token: token, p_post_id: postId, p_quente: quente }),
+  newCounts: (token: string) => rpc<{ geral: number; grupos: number }>('br_new_counts', { p_token: token }),
   arenaCount: (token: string) => rpc<number>('br_arena_count', { p_token: token }),
   streakStatus: (token: string) => rpc<StreakStatus>('br_streak_status', { p_token: token }),
   saveStreak: (token: string) => rpc<StreakStatus>('br_save_streak', { p_token: token }),

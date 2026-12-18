@@ -24,11 +24,11 @@ function GroupsIcon() {
 
 type Item = Tab | 'post'
 // Preview dos grupos: 5 botões, o do meio é o Postar (maior)
-const ITEMS: Item[] = PREVIEW_GRUPOS ? ['arena', 'ranking', 'post', 'groups', 'profile'] : TABS
+const ITEMS: Item[] = PREVIEW_GRUPOS ? ['ranking', 'arena', 'post', 'groups', 'profile'] : TABS
 
 // Barra de baixo: dá pra tocar ou arrastar o dedo — o quadrado amarelo acompanha.
 export function BottomNav() {
-  const { tab, setTab, openProfile, arenaCount, setPostMenu, postMenu, canPost } = useStore()
+  const { tab, setTab, openProfile, arenaCount, groupsCount, setPostMenu, postMenu, canPost } = useStore()
   const hasGroup = useMyGroups().length > 0
   const ref = useRef<HTMLElement>(null)
   const [w, setW] = useState(0)
@@ -129,11 +129,14 @@ export function BottomNav() {
             <span className="nav__icon">
               {id === 'groups' ? <GroupsIcon /> : <Icon size={id === 'arena' && !five ? 27 : 24} />}
               <AnimatePresence>
-                {id === 'arena' && arenaCount > 0 && (
-                  <motion.span key="badge" className="nav__badge" initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
-                    +{arenaCount > 99 ? 99 : arenaCount}
-                  </motion.span>
-                )}
+                {(() => {
+                  const n = id === 'arena' ? arenaCount : id === 'groups' && five ? groupsCount : 0
+                  return n > 0 && (
+                    <motion.span key="badge" className={`nav__badge ${five ? 'nav__badge--num' : ''}`} initial={{ scale: 0 }} animate={{ scale: 1 }} exit={{ scale: 0 }} transition={{ type: 'spring', stiffness: 600, damping: 20 }}>
+                      {five ? (n > 99 ? '99' : n) : `+${n > 99 ? 99 : n}`}
+                    </motion.span>
+                  )
+                })()}
               </AnimatePresence>
               {id === 'profile' && <NavNotifDot active={tab === 'profile'} />}
             </span>

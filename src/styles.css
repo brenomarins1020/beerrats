@@ -1262,3 +1262,12 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .gtab__group.is-sel { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
 .gtab__members { align-self: flex-start; margin-top: 2px; font-size: 12.5px; font-weight: 800; color: var(--amber); }
 .gmenu .gtab__list { margin-top: 10px; }
+.nav__badge--num { left: auto; right: -11px; min-width: 18px; padding: 0 5px; }
+.fpost__bar { gap: 4px; padding: 8px 10px 2px; }
+.fpost__thumb { display: inline-flex; align-items: center; gap: 6px; height: 42px; padding: 0 10px; border-radius: 999px; color: var(--text); font-size: 15px; }
+.fpost__thumb b { font-weight: 800; min-width: 10px; text-align: left; }
+.fpost__thumb.is-up.is-on { color: var(--quente); background: rgba(47, 196, 126, 0.14); }
+.fpost__thumb.is-down.is-on { color: #e8766a; background: rgba(232, 118, 106, 0.13); }
+.fpost__thumb:disabled { opacity: 0.6; }
+.fpost__bar .fpost__chat { margin-left: 0; }
+.fpost__mine { margin-left: auto; font-size: 13px; font-weight: 700; color: var(--muted); }

@@ -15,7 +15,7 @@ const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
 // Arena em formato de feed (preview): fotos do Geral de todo mundo, mais novas primeiro
 export function Feed() {
-  const { session, toast, refreshKey, tab, setArenaCount } = useStore()
+  const { session, toast, refreshKey, tab, setArenaCount, refreshArenaCount } = useStore()
   const [posts, setPosts] = useState<Post[] | null>(null)
   const [end, setEnd] = useState(false)
   const [chat, setChat] = useState<Post | null>(null)
@@ -55,12 +55,19 @@ export function Feed() {
     return () => io.disconnect()
   }, [load, end, posts?.length])
 
+  // vota ou troca o voto (no ponto <-> xoxa)
   const vote = (p: Post, ponto: boolean) => {
-    if (!session || p.my_vote || p.author.id === session.user.id) return
+    const want = ponto ? 'quente' : 'gelada'
+    if (!session || p.my_vote === want || p.author.id === session.user.id) return
     buzz(ponto ? [10, 25, 10] : 18)
-    setPosts((l) => l?.map((x) => x.id === p.id ? { ...x, my_vote: ponto ? 'quente' : 'gelada', quentes: x.quentes + (ponto ? 1 : 0), geladas: x.geladas + (ponto ? 0 : 1) } : x) ?? l)
-    setArenaCount((n) => Math.max(0, n - 1))
-    api.vote(session.token, p.id, ponto).catch((e) => {
+    const was = p.my_vote
+    setPosts((l) => l?.map((x) => x.id === p.id ? {
+      ...x, my_vote: want,
+      quentes: x.quentes + (ponto ? 1 : 0) - (was === 'quente' ? 1 : 0),
+      geladas: x.geladas + (ponto ? 0 : 1) - (was === 'gelada' ? 1 : 0),
+    } : x) ?? l)
+    if (!was) setArenaCount((n) => Math.max(0, n - 1))
+    api.vote(session.token, p.id, ponto).then(() => refreshArenaCount()).catch((e) => {
       toast((e as Error).message, 'gelada')
       setPosts((l) => l?.map((x) => x.id === p.id ? p : x) ?? l)
     })
@@ -101,14 +108,13 @@ export function Feed() {
 function FeedPost({ post: p, me, onVote, onChat }: { post: Post; me: string; onVote: (ponto: boolean) => void; onChat: () => void }) {
   const { openProfile } = useStore()
   const mine = p.author.id === me
-  const canVote = !mine && !p.my_vote
   const [pop, setPop] = useState(0)
   const [wide, setWide] = useState(false)
   const lastTap = useRef(0)
   // dois toques na foto = no ponto (igual curtir no Instagram)
   const tap = () => {
     const now = Date.now()
-    if (now - lastTap.current < 300) { if (canVote) { onVote(true); setPop(now) } lastTap.current = 0 }
+    if (now - lastTap.current < 300) { if (!mine) { onVote(true); setPop(now) } lastTap.current = 0 }
     else lastTap.current = now
   }
   const who = () => { buzz(6); openProfile(p.author.username) }
@@ -133,19 +139,17 @@ function FeedPost({ post: p, me, onVote, onChat }: { post: Post; me: string; onV
         </AnimatePresence>
       </div>
       <div className="fpost__bar">
-        {canVote ? (
-          <>
-            <motion.button className="fpost__vote is-ponto" whileTap={{ scale: 0.85 }} onClick={() => onVote(true)}><IconThumbUp size={22} /> No ponto</motion.button>
-            <motion.button className="fpost__vote is-xoxa" whileTap={{ scale: 0.85 }} onClick={() => onVote(false)}><IconThumbDown size={22} /> Xoxa</motion.button>
-          </>
-        ) : (
-          <span className={`fpost__done ${p.my_vote === 'gelada' ? 'is-xoxa' : 'is-ponto'}`}>
-            {mine ? <>📸 Sua foto</> : p.my_vote === 'gelada' ? <><IconThumbDown size={18} /> Você deu xoxa</> : <><IconThumbUp size={18} /> Você deu no ponto</>}
-          </span>
-        )}
-        <motion.button className="fpost__chat" whileTap={{ scale: 0.85 }} onClick={onChat} aria-label="Comentários"><IconChat size={23} /></motion.button>
+        <motion.button className={`fpost__thumb is-up ${p.my_vote === 'quente' ? 'is-on' : ''}`} disabled={mine} aria-label="No ponto"
+          whileTap={{ scale: 0.8 }} animate={p.my_vote === 'quente' ? { scale: [1, 1.3, 1] } : { scale: 1 }} transition={{ duration: 0.3 }} onClick={() => onVote(true)}>
+          <IconThumbUp size={26} /><b>{p.quentes}</b>
+        </motion.button>
+        <motion.button className={`fpost__thumb is-down ${p.my_vote === 'gelada' ? 'is-on' : ''}`} disabled={mine} aria-label="Xoxa"
+          whileTap={{ scale: 0.8 }} animate={p.my_vote === 'gelada' ? { scale: [1, 1.3, 1] } : { scale: 1 }} transition={{ duration: 0.3 }} onClick={() => onVote(false)}>
+          <IconThumbDown size={26} /><b>{p.geladas}</b>
+        </motion.button>
+        <motion.button className="fpost__chat" whileTap={{ scale: 0.85 }} onClick={onChat} aria-label="Comentários"><IconChat size={24} /></motion.button>
+        {mine && <span className="fpost__mine">📸 Sua foto</span>}
       </div>
-      <p className="fpost__count"><b>{p.quentes}</b> no ponto</p>
       {p.caption && <p className="fpost__cap"><b onClick={who}>{p.author.username}</b> {p.caption}</p>}
       <button className="fpost__more" onClick={onChat}>Ver comentários</button>
     </article>

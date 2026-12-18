@@ -35,6 +35,7 @@ type Store = {
   arenaCount: number
   setArenaCount: (fn: (n: number) => number) => void
   refreshArenaCount: () => void
+  groupsCount: number
   comments: Comment[]
   canPost: () => Promise<boolean>
   dismissComment: (id: string) => void
@@ -56,6 +57,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const [postMenu, setPostMenu] = useState(false)
   const [postFile, setPostFile0] = useState<File | null>(null)
   const [arenaCount, setArenaCountState] = useState(0)
+  const [groupsCount, setGroupsCount] = useState(0)
   const setArenaCount = useCallback((fn: (n: number) => number) => setArenaCountState((n) => Math.max(0, fn(n))), [])
   const [refreshKey, setRefresh] = useState(0)
   const [viewing, setViewing] = useState<string | null>(null)
@@ -116,7 +118,9 @@ export function StoreProvider({ children }: { children: ReactNode }) {
   const token = session?.token
   const refreshArenaCount = useCallback(() => {
     if (!token) return
-    api.arenaCount(token).then((n) => setArenaCountState(n)).catch(() => {})
+    // preview dos grupos: número separado pro Geral (Feed) e pros Grupos
+    if (PREVIEW_GRUPOS) api.newCounts(token).then((c) => { setArenaCountState(c.geral); setGroupsCount(c.grupos) }).catch(() => {})
+    else api.arenaCount(token).then((n) => setArenaCountState(n)).catch(() => {})
   }, [token])
 
   const [comments, setComments] = useState<Comment[]>([])
@@ -155,7 +159,7 @@ export function StoreProvider({ children }: { children: ReactNode }) {
       session, setSession, updateUser, tab, setTab, refreshKey,
       bump: () => setRefresh((k) => k + 1),
       viewing, openProfile: setViewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
-      postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount,
+      postMenu, setPostMenu, postFile, setPostFile, arenaCount, setArenaCount, refreshArenaCount, groupsCount,
       comments, dismissComment, refreshComments, canPost,
     }),
     [session, setSession, updateUser, tab, refreshKey, viewing, toasts, toast, ask, asking, logout, onboarding, setOnboarding,
