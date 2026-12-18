@@ -8,7 +8,7 @@ import { GroupPic, NavNotifDot } from './Groups'
 import { useMyGroups } from '../lib/groups'
 import { PREVIEW_GRUPOS } from '../lib/preview'
 
-const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: 'Arena', groups: 'Grupos', profile: 'Perfil' }
+const LABELS: Record<Tab, string> = { ranking: 'Ranking', arena: PREVIEW_GRUPOS ? 'Feed' : 'Arena', groups: 'Grupos', profile: 'Perfil' }
 const ICONS = { ranking: IconTrophy, arena: IconMug, profile: IconUser, groups: IconUser }
 
 // Ícone da aba Grupos: as fotos dos seus grupos empilhadas; sem grupo, um "+" brilhando

@@ -1221,3 +1221,44 @@ button, .btn, .chip, .swatch, .vote, .nav, .nav__pill, .nav__badge, .seg__pill, 
 .gstack--empty, .gstack--load { height: auto; display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 24px 16px; border-radius: 20px; border: 1.5px dashed var(--line); text-align: center; color: var(--muted); }
 .gstack--empty span { font-size: 30px; }
 .gstack--empty p { margin: 0; font-size: 14px; }
+/* Feed (preview) */
+.feed { background: var(--bg); }
+.feed__scroll { padding-bottom: 28px; }
+.feed__head { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; padding: calc(10px + var(--safe-t)) 14px 10px; background: rgba(28, 20, 13, 0.92); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); border-bottom: 1px solid var(--line); }
+.feed__head h1 { margin: 0; font-family: var(--display); font-size: 24px; font-weight: 800; color: var(--amber); }
+.feed__load, .feed__more { display: grid; place-items: center; padding: 26px 0; color: var(--muted); font-size: 13px; }
+.feed__empty { text-align: center; color: var(--muted); padding: 40px 20px; }
+.fpost { padding: 0 0 18px; border-bottom: 1px solid var(--line); }
+.fpost__top { display: flex; align-items: center; gap: 10px; padding: 10px 14px; }
+.fpost__who { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; text-align: left; color: var(--text); }
+.fpost__who span { min-width: 0; display: flex; flex-direction: column; }
+.fpost__who b { font-size: 14px; font-weight: 800; }
+.fpost__who small { font-size: 11.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fpost__top time { font-size: 12px; color: var(--muted); flex: none; }
+.fpost__img { position: relative; background: #000; display: grid; place-items: center; aspect-ratio: 4 / 5; overflow: hidden; -webkit-user-select: none; user-select: none; }
+.fpost__img img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.fpost__img.is-wide { aspect-ratio: auto; }
+.fpost__img.is-wide img { height: auto; object-fit: contain; }
+.fpost__pop { position: absolute; inset: 0; display: grid; place-items: center; color: #fff; filter: drop-shadow(0 6px 18px rgba(0, 0, 0, 0.5)); pointer-events: none; }
+.fpost__pop svg { color: var(--quente); }
+.fpost__bar { display: flex; align-items: center; gap: 8px; padding: 10px 14px 4px; }
+.fpost__vote { display: inline-flex; align-items: center; gap: 6px; height: 38px; padding: 0 14px; border-radius: 999px; font-weight: 800; font-size: 14px; }
+.fpost__vote.is-ponto { background: rgba(47, 196, 126, 0.16); color: var(--quente); }
+.fpost__vote.is-xoxa { background: rgba(232, 118, 106, 0.14); color: #e8766a; }
+.fpost__done { display: inline-flex; align-items: center; gap: 6px; height: 38px; font-weight: 800; font-size: 14px; color: var(--quente); }
+.fpost__done.is-xoxa { color: #e8766a; }
+.fpost__chat { margin-left: auto; width: 40px; height: 40px; display: grid; place-items: center; color: var(--text); }
+.fpost__count { margin: 2px 14px 0; font-size: 14px; }
+.fpost__cap { margin: 4px 14px 0; font-size: 14px; line-height: 1.35; }
+.fpost__cap b { font-weight: 800; cursor: pointer; }
+.fpost__more { margin: 4px 14px 0; padding: 0; color: var(--muted); font-size: 13.5px; }
+/* Seletor de grupos no meio da aba Grupos */
+.arena__gsel-wrap { position: relative; z-index: 20; display: flex; justify-content: center; margin-top: 8px; }
+.arena__gsel { display: inline-flex; align-items: center; gap: 6px; max-width: 86%; height: 38px; padding: 0 14px 0 10px; border-radius: 999px; background: rgba(0, 0, 0, 0.62); border: 1px solid rgba(242, 179, 61, 0.45); color: #fff; font-weight: 800; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.arena__gsel i { font-style: normal; color: var(--amber); font-size: 12px; }
+.gmenu { z-index: 300; }
+.gmenu__sheet { position: relative; max-height: 86%; overflow-y: auto; gap: 12px; padding-top: 14px; }
+.gmenu__x { position: absolute; top: 10px; right: 10px; }
+.gtab__group.is-sel { border-color: var(--amber); box-shadow: 0 0 0 1px var(--amber) inset; }
+.gtab__members { align-self: flex-start; margin-top: 2px; font-size: 12.5px; font-weight: 800; color: var(--amber); }
+.gmenu .gtab__list { margin-top: 10px; }

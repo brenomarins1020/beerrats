@@ -1,4 +1,5 @@
 import { GroupPic } from '../components/Groups'
+import { GroupsMenu } from '../components/GroupsMenu'
 import { AnimatePresence, animate, motion, useAnimationControls, useMotionValue, useTransform, type PanInfo } from 'framer-motion'
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { onCommentsLive } from '../lib/live'
@@ -67,7 +68,8 @@ const isDemo = (id: string) => id.startsWith('demo')
 const SHARE_TEXT = 'Ei, bora tomar uma aí? 🍺 Vamos ver quem toma mais nas férias! Entra no Beer Rats: https://beerrats.vercel.app'
 const SHARE_URL = `https://wa.me/?text=${encodeURIComponent(SHARE_TEXT)}`
 
-export function Arena() {
+export function Arena({ groupsMode = false }: { groupsMode?: boolean } = {}) {
+  const myTab = groupsMode ? 'groups' : 'arena'
   const { session, toast, refreshKey, tab, setArenaCount, refreshArenaCount, refreshComments, bump } = useStore()
   const [reloading, setReloading] = useState(false)
   const [hasNew, setHasNew] = useState(false)
@@ -79,11 +81,14 @@ export function Arena() {
   const group = groups[0] ?? null
   const gKey = groups.map((g) => g.id).join(',')
   // Quem tem grupo já abre a Arena no grupo; quando acabam as fotos do grupo, passa pro Geral
-  const [scope, setScope] = useState<'geral' | 'grupo'>(group ? 'grupo' : 'geral')
+  const [scope, setScope] = useState<'geral' | 'grupo'>(groupsMode || group ? 'grupo' : 'geral')
+  // aba Grupos: escolhe um grupo só (ou todos) no seletor do meio
+  const [gsel, setGsel] = useState<string | null>(null)
+  const [menu, setMenu] = useState(false)
   const [gq, setGq] = useState<Post[] | null>(null)
   const gVoted = useRef(0)
   // escolheu a aba na mão: não troca sozinho pro Geral quando o grupo fica sem fotos
-  const manual = useRef(false)
+  const manual = useRef(groupsMode)
   const fetchGroup = useCallback(async () => {
     if (!session || !group) { setGq([]); return }
     try {
@@ -92,8 +97,10 @@ export function Arena() {
       setGq(d.filter((p) => !voted.current.has(p.id)))
     } catch { setGq((q) => q ?? []) }
   }, [session, gKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { setGq(null); gVoted.current = 0; setScope(group ? 'grupo' : 'geral'); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  const inGroup = scope === 'grupo' && !!group
+  useEffect(() => { setGq(null); gVoted.current = 0; setScope(groupsMode || group ? 'grupo' : 'geral'); if (gsel && !groups.some((g) => g.id === gsel)) setGsel(null); void fetchGroup() }, [gKey]) // eslint-disable-line react-hooks/exhaustive-deps
+  const inGroup = groupsMode || (scope === 'grupo' && !!group)
+  const selG = groups.find((g) => g.id === gsel) ?? null
+  const gShown = selG && gq ? gq.filter((p) => p.group_id === selG.id || (p.groups ?? []).includes(selG.name)) : gq
   useEffect(() => {
     if (!inGroup || !gq || gq.length || manual.current) return
     const t = setTimeout(() => {
@@ -103,7 +110,7 @@ export function Arena() {
     }, 450)
     return () => clearTimeout(t)
   }, [inGroup, gq]) // eslint-disable-line react-hooks/exhaustive-deps
-  const queue = inGroup ? gq : queueAll
+  const queue = inGroup ? gShown : queueAll
   const [exitDir, setExitDir] = useState<Dir>('ponto')
   const [fx, setFx] = useState<{ id: number; dir: Dir } | null>(null)
   const [chat, setChat] = useState<Post | null>(null)
@@ -165,7 +172,7 @@ export function Arena() {
   const refreshKey0 = useRef(refreshKey)
 
   const fetchMore = useCallback(async () => {
-    if (!session || fetching.current) return
+    if (!session || fetching.current || groupsMode) return
     fetching.current = true
     try {
       const data = await api.arena(session.token, 15)
@@ -191,7 +198,10 @@ export function Arena() {
     fetchMore()
     if (refreshKey !== refreshKey0.current) void fetchGroup()
   }, [refreshKey]) // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { if (tab === 'arena' && queue && queue.length < 3) fetchMore() }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (tab !== myTab) return
+    if (groupsMode) { if (!gq || gq.length < 3) void fetchGroup() } else if (queue && queue.length < 3) fetchMore()
+  }, [tab]) // eslint-disable-line react-hooks/exhaustive-deps
 
   // Recarregar: gira o ícone, busca tudo de novo e troca as fotos sem piscar a tela
   const reload = async () => {
@@ -200,6 +210,7 @@ export function Arena() {
     setReloading(true)
     const wait = new Promise((r) => setTimeout(r, 700))
     try {
+      if (groupsMode) { await Promise.all([fetchGroup(), wait]); setHasNew(false); refreshArenaCount(); refreshComments(); bump(); return }
       const data = await api.arena(session.token, 15)
       data.forEach((p) => preload(p.image_url))
       await wait
@@ -227,7 +238,7 @@ export function Arena() {
     if (!isDemo(post.id)) api.vote(session.token, post.id, dir === 'ponto').catch((e) => toast((e as Error).message, 'gelada'))
     // a mesma foto pode estar no Geral e no grupo: avaliou num lugar, sai dos dois
     const drop = (q: Post[] | null) => (q && q.some((x) => x.id === post.id) ? q.filter((x) => x.id !== post.id) : q)
-    if (inGroup) { gVoted.current++; setGq((q) => (q ?? []).slice(1)); setQueue(drop); return }
+    if (inGroup) { gVoted.current++; setGq(drop); setQueue(drop); return }
     setQueue((q) => (q ?? []).slice(1))
     setGq(drop)
     if (queue.length <= 4) fetchMore()
@@ -239,7 +250,7 @@ export function Arena() {
   useEffect(() => { queueIds.current = new Set((queue ?? []).map((p) => p.id)) }, [queue])
   useEffect(() => {
     if (!session) return
-    const check = () => api.arena(session.token, 15).then((d) => {
+    const check = () => (groupsMode ? api.arenaGroup(session.token) : api.arena(session.token, 15)).then((d) => {
       if (Array.isArray(d) && d.some((p) => !voted.current.has(p.id) && !queueIds.current.has(p.id))) setHasNew(true)
     }).catch(() => {})
     const i = setInterval(check, 20000)
@@ -267,7 +278,7 @@ export function Arena() {
   const bounceL = useAnimationControls()
   const bounceR = useAnimationControls()
   useEffect(() => {
-    if (!topId || tab !== 'arena') return
+    if (!topId || tab !== myTab) return
     const kf = { y: [0, -16, 0, -7, 0] }
     bounceL.start({ ...kf, transition: { duration: 0.7, ease: 'easeOut', delay: 0.1 } })
     bounceR.start({ ...kf, transition: { duration: 0.7, ease: 'easeOut', delay: 0.2 } })
@@ -304,7 +315,14 @@ export function Arena() {
         </span>
       </header>
 
-      {(
+      {groupsMode ? (
+        <div className="arena__gsel-wrap">
+          <motion.button className="arena__gsel" whileTap={{ scale: 0.95 }} onClick={() => { buzz(8); setMenu(true) }}>
+            {selG ? <><GroupPic g={selG} className="scope__pic" /> {selG.name}</> : groups.length ? <>👥 {groups.length > 1 ? 'Todos os meus grupos' : groups[0].name}</> : <>👥 Entrar ou criar um grupo</>}
+            <i>▾</i>
+          </motion.button>
+        </div>
+      ) : (
         <div className="scope arena__scope">
           <button className={!inGroup ? 'is-on' : ''} onClick={() => { buzz(6); manual.current = true; setScope('geral') }}>🌍 Geral</button>
           <button className={inGroup ? 'is-on' : ''} onClick={() => { buzz(6); if (!group) return openGroups(); manual.current = true; if (gq && !gq.length) void fetchGroup(); setScope('grupo') }}>{groups.length > 1 ? '👥 Meus grupos' : group ? <><GroupPic g={group} className="scope__pic" /> {group.name}</> : '👥 Grupo'}</button>
@@ -319,9 +337,11 @@ export function Arena() {
           NEW ? (
             <div className="arena__done">
               <img src="/rat-square.jpg" alt="" />
-              <h3>{inGroup ? 'Sem fotos no grupo 🍻' : 'Você zerou o bar 🍻'}</h3>
-              <p>{inGroup ? 'Ninguém do grupo postou foto nova. Posta a sua!' : 'Já votou em todas as fotos.'}</p>
-              <PostTimer compact />
+              <h3>{groupsMode && !group ? 'Você ainda não tem grupo 👥' : inGroup ? 'Sem fotos no grupo 🍻' : 'Você zerou o bar 🍻'}</h3>
+              <p>{groupsMode && !group ? 'Cria o grupo da sua galera ou entra num que já existe.' : inGroup ? 'Ninguém do grupo postou foto nova. Posta a sua!' : 'Já votou em todas as fotos.'}</p>
+              {groupsMode && !group
+                ? <motion.button className="btn btn--green" whileTap={{ scale: 0.97 }} onClick={() => { buzz(8); setMenu(true) }}>Criar ou entrar num grupo</motion.button>
+                : <PostTimer compact />}
             </div>
           ) : inGroup ? <Empty title="Sem fotos no grupo 🍻" text="Ninguém do grupo postou foto nova. Posta a sua!" />
             : <Empty title="Você zerou o bar 🍻" text="Já votou em todas as fotos. Toca no botão Arena aí embaixo e posta a sua!" />
@@ -351,6 +371,7 @@ export function Arena() {
             onClose={() => setView(null)} onLike={(cid, like) => likeComment(view.id, cid, like)} onCompose={() => qc.current?.open()} />
         )}
       </AnimatePresence>
+      {groupsMode && <GroupsMenu open={menu} selected={gsel} onPick={setGsel} onClose={() => setMenu(false)} />}
       <QuickComment ref={qc} onSend={sendQuick} onClose={() => {}} />
       {flyer && <Flyer key={flyer.id} text={flyer.text} fromTop={flyer.fromTop} name={session?.user.username ?? ''} avatar={session?.user.avatar_url ?? null} />}
 
