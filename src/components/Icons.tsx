@@ -107,6 +107,11 @@ export const IconTrash = ({ size, ...p }: P) => (
     <path d="M3 6h18M8 6V4h8v2M6 6l1 15h10l1-15" />
   </svg>
 )
+export const IconDownload = ({ size, ...p }: P) => (
+  <svg {...base(size)} {...p}>
+    <path d="M12 4v11M7 10l5 5 5-5M5 20h14" />
+  </svg>
+)
 export const IconCrown = ({ size, ...p }: P) => (
   <svg {...base(size)} fill="currentColor" stroke="none" {...p}>
     <path d="M3 7l4.5 4L12 4l4.5 7L21 7l-2 12H5L3 7Z" />

@@ -6,7 +6,9 @@ import { api } from '../lib/api'
 import { useStore } from '../lib/store'
 import type { Post } from '../lib/types'
 import { timeAgo } from '../lib/time'
-import { IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
+import { IconDownload, IconThumbDown, IconThumbUp, IconTrash, IconX } from './Icons'
+
+const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
 
 export function PostViewer({ post, onClose, onDeleted, focusComments }: { post: Post; onClose: () => void; onDeleted?: () => void; focusComments?: boolean }) {
   const inner = useRef<HTMLDivElement>(null)
@@ -18,6 +20,23 @@ export function PostViewer({ post, onClose, onDeleted, focusComments }: { post: 
   }, [focusComments, post.id])
   const { session, toast, bump, ask, openProfile } = useStore()
   const mine = session?.user.id === post.author.id
+  // Salvar na galeria: baixa a foto já ao abrir, pra o toque abrir o "Salvar Imagem" na hora
+  const file = useRef<File | null>(null)
+  useEffect(() => {
+    if (!mine) return
+    fetch(post.image_url).then((r) => r.blob()).then((b) => { file.current = new File([b], `beer-rats-${post.id.slice(0, 8)}.jpg`, { type: b.type || 'image/jpeg' }) }).catch(() => {})
+  }, [mine, post.image_url, post.id])
+  const save = async () => {
+    const f = file.current
+    if (f && isIOS && navigator.canShare?.({ files: [f] })) {
+      try { await navigator.share({ files: [f] }) } catch { /* cancelou */ }
+      return
+    }
+    const url = f ? URL.createObjectURL(f) : post.image_url
+    const a = document.createElement('a'); a.href = url; a.download = f?.name ?? 'beer-rats.jpg'; document.body.appendChild(a); a.click(); a.remove()
+    if (f) setTimeout(() => URL.revokeObjectURL(url), 4000)
+    toast('Foto salva 📸', 'quente')
+  }
   type Voter = { username: string; avatar_url: string | null; ponto: boolean }
   const [voters, setVoters] = useState<Voter[] | null>(null)
   // Na minha foto, mostra quem deu no ponto e quem deu xoxa
@@ -80,6 +99,7 @@ export function PostViewer({ post, onClose, onDeleted, focusComments }: { post: 
           <PostComments postId={post.id} ownerId={post.author.id} onLeave={onClose} />
         </div>
         <div className="viewer__actions">
+          {mine && <button className="icon-btn" onClick={save} aria-label="Salvar foto"><IconDownload size={20} /></button>}
           {mine && <button className="icon-btn icon-btn--danger" onClick={del} aria-label="Apagar"><IconTrash size={20} /></button>}
           <button className="icon-btn" onClick={onClose} aria-label="Fechar"><IconX size={20} /></button>
         </div>
