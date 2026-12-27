@@ -1,24 +1,47 @@
-import { sb } from './api'
-
-// Ao vivo: o banco avisa o que mudou (só ids) e quem está vendo busca de novo.
+// Ao vivo: o banco registra o que mudou (só ids) e o app pergunta a cada poucos segundos.
+// Só pergunta com o app aberto na tela; a resposta vem de cache na CDN (barato para todo mundo).
 type Payload = Record<string, string | null | undefined>
 type Fn = (p: Payload) => void
-const subs = new Map<string, { fns: Set<Fn>; ch: ReturnType<typeof sb.channel> }>()
+type Ev = { id: number; topic: string; payload: Payload | null }
 
-function listen(topic: string, fn: Fn) {
-  let s = subs.get(topic)
-  if (!s) {
-    const fns = new Set<Fn>()
-    const ch = sb.channel(topic).on('broadcast', { event: 'changed' }, (m) => fns.forEach((f) => f((m.payload ?? {}) as Payload))).subscribe()
-    s = { fns, ch }
-    subs.set(topic, s)
+const subs = new Map<string, Set<Fn>>()
+let last: number | null = null
+let timer: ReturnType<typeof setTimeout> | undefined
+const EVERY = 4000
+
+async function poll() {
+  timer = undefined
+  if (!subs.size) return
+  if (document.visibilityState === 'visible') {
+    try {
+      const evs = (await fetch('/api/live').then((r) => r.json())) as Ev[]
+      if (Array.isArray(evs) && evs.length) {
+        const top = Math.max(...evs.map((e) => e.id))
+        if (last !== null) {
+          evs.filter((e) => e.id > last!).sort((a, b) => a.id - b.id)
+            .forEach((e) => subs.get(e.topic)?.forEach((f) => f(e.payload ?? {})))
+        }
+        last = Math.max(last ?? 0, top)
+      } else if (last === null) last = 0
+    } catch { /* sem rede: tenta de novo depois */ }
   }
-  s.fns.add(fn)
+  if (subs.size && !timer) timer = setTimeout(poll, EVERY)
+}
+
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && subs.size) { clearTimeout(timer); timer = undefined; void poll() }
+})
+
+export function listen(topic: string, fn: Fn) {
+  let s = subs.get(topic)
+  if (!s) { s = new Set(); subs.set(topic, s) }
+  s.add(fn)
+  if (!timer) void poll()
   return () => {
     const cur = subs.get(topic)
     if (!cur) return
-    cur.fns.delete(fn)
-    if (!cur.fns.size) { sb.removeChannel(cur.ch); subs.delete(topic) }
+    cur.delete(fn)
+    if (!cur.size) subs.delete(topic)
   }
 }
 
@@ -29,3 +52,6 @@ export const onCommentsLive = (fn: (postId: string, owner: string | null) => voi
 // Pedido de grupo novo / respondido: (dono do grupo, quem pediu)
 export const onGroupsLive = (fn: (owner: string | null, user: string | null) => void) =>
   listen('beerrats-groups', (p) => fn(p.owner ?? null, p.user ?? null))
+
+// Ranking mudou (voto, foto nova ou apagada)
+export const onRankingLive = (fn: () => void) => listen('beerrats-ranking', () => fn())

@@ -1,7 +1,8 @@
 import { GroupPic } from '../components/Groups'
 import { createPortal } from 'react-dom'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { api, sb } from '../lib/api'
+import { api } from '../lib/api'
+import { onRankingLive } from '../lib/live'
 import { useStore } from '../lib/store'
 import { fmtPts } from '../lib/points'
 import type { GroupRank, User } from '../lib/types'
@@ -42,15 +43,15 @@ export function Ranking() {
   useEffect(() => { loadAll() }, [refreshKey, tab, group?.id, loadAll])
 
   // Ao vivo: o banco avisa a cada voto/foto e o ranking é buscado de novo na hora.
-  // Se o aviso falhar, ainda atualiza sozinho a cada 15s enquanto o Ranking está aberto.
+  // Se o aviso falhar, ainda atualiza sozinho a cada 60s enquanto o Ranking está aberto.
   const loadRef = useRef(loadAll)
   loadRef.current = loadAll
   useEffect(() => {
     let t: ReturnType<typeof setTimeout> | undefined
     const load = () => { clearTimeout(t); t = setTimeout(() => loadRef.current(), 250) }
-    const ch = sb.channel('beerrats-ranking').on('broadcast', { event: 'changed' }, load).subscribe()
-    const poll = setInterval(() => { if (document.visibilityState === 'visible') load() }, 15000)
-    return () => { clearTimeout(t); clearInterval(poll); sb.removeChannel(ch) }
+    const off = onRankingLive(load)
+    const poll = setInterval(() => { if (document.visibilityState === 'visible') load() }, 60000)
+    return () => { clearTimeout(t); clearInterval(poll); off() }
   }, [])
 
   // Atalho: abrir o ranking direto num escopo

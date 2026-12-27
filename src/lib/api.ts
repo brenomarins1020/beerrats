@@ -1,10 +1,5 @@
-import { createClient } from '@supabase/supabase-js'
-import { BUCKET, SUPABASE_KEY, SUPABASE_URL } from './config'
 import type { Comment, CommentOnMe, Group, GroupNotif, GroupRank, MyGroup, Post, PostComment, Session, StreakStatus, User } from './types'
 
-export const sb = createClient(SUPABASE_URL, SUPABASE_KEY, {
-  auth: { persistSession: false, autoRefreshToken: false },
-})
 
 const MESSAGES: Record<string, string> = {
   invalid_username: 'Usuário precisa ter 3 a 20 caracteres (letras minúsculas, números, _ ou .)',
@@ -41,10 +36,18 @@ export class ApiError extends Error {
   }
 }
 
+// Tudo passa pela API do próprio site (/api/rpc), que chama as funções do banco
 async function rpc<T>(fn: string, args: Record<string, unknown> = {}): Promise<T> {
-  const { data, error } = await sb.rpc(fn, args)
-  if (error) {
-    const code = Object.keys(MESSAGES).find((k) => error.message?.includes(k)) ?? 'unknown'
+  let res: Response
+  try {
+    res = await fetch('/api/rpc', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ fn, args }) })
+  } catch {
+    throw new ApiError('network')
+  }
+  const data = await res.json().catch(() => null)
+  if (!res.ok) {
+    const msg = String((data as { message?: string } | null)?.message ?? '')
+    const code = Object.keys(MESSAGES).find((k) => msg.includes(k)) ?? 'unknown'
     throw new ApiError(code)
   }
   return data as T
@@ -103,8 +106,9 @@ export const api = {
 }
 
 export async function uploadImage(blob: Blob, folder: 'posts' | 'avatars' | 'covers'): Promise<string> {
-  const path = `${folder}/${crypto.randomUUID()}.jpg`
-  const { error } = await sb.storage.from(BUCKET).upload(path, blob, { contentType: 'image/jpeg', cacheControl: '31536000' })
-  if (error) throw new ApiError('upload_failed')
-  return sb.storage.from(BUCKET).getPublicUrl(path).data.publicUrl
+  const token = (() => { try { return JSON.parse(localStorage.getItem('br_session') ?? 'null')?.token ?? '' } catch { return '' } })()
+  const res = await fetch(`/api/upload?folder=${folder}`, { method: 'POST', headers: { 'Content-Type': 'image/jpeg', 'x-token': token }, body: blob }).catch(() => null)
+  const data = res ? await res.json().catch(() => null) : null
+  if (!res?.ok || !data?.url) throw new ApiError(res?.status === 401 ? 'invalid_session' : 'upload_failed')
+  return data.url as string
 }
